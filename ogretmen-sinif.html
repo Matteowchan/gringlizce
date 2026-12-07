@@ -2180,6 +2180,17 @@
           <span class="ks-section-hint">Gönderimi incelemek için öğrenci satırına tıkla.</span>
         </div>
         <div id="ge-assigned-list"></div>
+
+        <div class="ks-section-head" style="margin-top:2.2rem;">
+          <h2>Ünite Gönderimleri</h2>
+          <span class="ks-section-hint">Ünite ve sınav içindeki yazma / konuşma görevleri. Değerlendirdiğinde öğrenci notunu ve yorumunu ünite sayfasında görür.</span>
+        </div>
+        <div class="ge-filter-bar">
+          <select id="ge-us-student" title="Öğrenci filtresi"><option value="">Tüm öğrenciler</option></select>
+          <label style="display:inline-flex;align-items:center;gap:6px;font-size:.9rem;cursor:pointer"><input type="checkbox" id="ge-us-pending" checked> Yalnız değerlendirme bekleyenler</label>
+          <span id="ge-us-count" class="ge-muted" style="margin-left:auto;font-size:.85rem"></span>
+        </div>
+        <div id="ge-unitsubs-list"><p class="ge-muted">Yükleniyor...</p></div>
       </div>
     </div>
   </main>
@@ -5031,11 +5042,118 @@
           renderGeUnlocks();
           renderGePool();
           renderGeAssigned();
+          loadUnitSubs();
         } catch (err) {
           poolList.innerHTML = '<p style="color:#b33a3a; font-style:italic;">Yüklenemedi: ' + esc(err.message || err) + '</p>';
           assignedList.innerHTML = '';
         }
       }
+
+      /* ===== Ünite Gönderimleri: ünite/sınav sayfalarındaki yazma-konuşma görevleri (ge_submissions, assignment_id NULL).
+         Eskiden bu satırları HİÇBİR ekran okumuyordu; öğrenci "öğretmen değerlendirmesi bekleniyor"da kalıyordu.
+         RLS: sınıf öğretmeni kendi sınıf üyelerinin satırlarını SELECT/UPDATE edebilir. ===== */
+      var geUnitSubs = [];
+      var GE_US_TYPE = { speaking: 'Konuşma', writing: 'Yazma', email: 'E-posta' };
+      function geUsUnitLabel(u) { u = parseInt(u, 10); return u === 0 ? 'Ara Sınav' : (u === 99 ? 'Final' : 'Ünite ' + u); }
+      async function loadUnitSubs() {
+        var box = document.getElementById('ge-unitsubs-list');
+        if (!box) return;
+        var roster = (typeof students !== 'undefined' && students) ? students : [];
+        var ids = roster.map(function (s) { return s.student_id; }).filter(Boolean);
+        var selS = document.getElementById('ge-us-student');
+        if (selS && selS.options.length <= 1) {
+          roster.forEach(function (s) {
+            var o = document.createElement('option'); o.value = s.student_id; o.textContent = s.student_email || '(e-posta yok)'; selS.appendChild(o);
+          });
+        }
+        if (!ids.length) { box.innerHTML = '<p class="ge-muted">Sınıfta henüz öğrenci yok.</p>'; return; }
+        try {
+          var r = await sb.from('ge_submissions')
+            .select('id, user_id, level, unit, task_type, content, word_count, status, teacher_feedback, teacher_grade, created_at')
+            .is('assignment_id', null)
+            .in('task_type', ['speaking', 'writing', 'email'])
+            .in('user_id', ids)
+            .order('created_at', { ascending: false })
+            .limit(400);
+          if (r.error) throw r.error;
+          geUnitSubs = r.data || [];
+          renderUnitSubs();
+        } catch (err) {
+          box.innerHTML = '<p style="color:#b33a3a; font-style:italic;">Yüklenemedi: ' + esc(err.message || err) + '</p>';
+        }
+      }
+      function renderUnitSubs() {
+        var box = document.getElementById('ge-unitsubs-list');
+        if (!box) return;
+        var roster = (typeof students !== 'undefined' && students) ? students : [];
+        var mail = {}; roster.forEach(function (s) { mail[s.student_id] = s.student_email || '(e-posta yok)'; });
+        var onlyPending = !!(document.getElementById('ge-us-pending') || {}).checked;
+        var sid = (document.getElementById('ge-us-student') || {}).value || '';
+        var pendingAll = geUnitSubs.filter(function (x) { return x.status !== 'reviewed'; }).length;
+        var rows = geUnitSubs.filter(function (x) {
+          if (sid && x.user_id !== sid) return false;
+          if (onlyPending && x.status === 'reviewed') return false;
+          return true;
+        });
+        var cnt = document.getElementById('ge-us-count');
+        if (cnt) cnt.textContent = pendingAll + ' bekleyen · ' + geUnitSubs.length + ' toplam';
+        if (!rows.length) {
+          box.innerHTML = '<p class="ge-muted">' + (geUnitSubs.length ? 'Bu filtreyle gösterilecek gönderim yok.' : 'Henüz ünite gönderimi yok. Öğrenciler ünitelerdeki Speaking / Writing görevlerini gönderdikçe burada listelenir.') + '</p>';
+          return;
+        }
+        box.innerHTML = rows.map(function (x) {
+          var done = x.status === 'reviewed';
+          var chip = done
+            ? '<span style="background:#DDEBE8;color:#123C39;border-radius:999px;padding:.12rem .6rem;font-size:.74rem;font-weight:700">Değerlendirildi' + (x.teacher_grade ? ' · ' + esc(x.teacher_grade) : '') + '</span>'
+            : '<span style="background:#FFF1D2;color:#8A5A00;border-radius:999px;padding:.12rem .6rem;font-size:.74rem;font-weight:700">Bekliyor</span>';
+          return '<details class="ge-card ge-us-item" data-usid="' + esc(x.id) + '" style="margin-bottom:.6rem;padding:.75rem 1rem">'
+            + '<summary style="cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:.6rem;list-style:none">'
+              + '<b style="min-width:11rem">' + esc(mail[x.user_id] || 'Öğrenci') + '</b>'
+              + '<span>' + esc(x.level || '') + ' · ' + esc(geUsUnitLabel(x.unit)) + ' · ' + esc(GE_US_TYPE[x.task_type] || x.task_type) + '</span>'
+              + '<span class="ge-muted" style="font-size:.82rem">' + (x.word_count != null ? x.word_count + ' kelime · ' : '') + fmtDateShort(x.created_at) + '</span>'
+              + '<span style="margin-left:auto">' + chip + '</span>'
+            + '</summary>'
+            + '<div style="margin-top:.8rem;white-space:pre-wrap;background:var(--bg-soft,#f6f3ec);border-radius:10px;padding:.8rem 1rem;line-height:1.6">' + esc(x.content || '') + '</div>'
+            + '<div style="display:flex;flex-wrap:wrap;gap:.6rem;margin-top:.8rem;align-items:flex-start">'
+              + '<input type="text" class="ge-us-grade" maxlength="40" placeholder="Not (ör. 8/10, Çok iyi)" value="' + esc(x.teacher_grade || '') + '" style="flex:0 0 11rem;padding:.5rem .7rem;border:1px solid var(--line,#ddd);border-radius:8px;font:inherit">'
+              + '<textarea class="ge-us-fb" rows="3" placeholder="Öğrenciye yorum (ünite sayfasında görünür)" style="flex:1 1 18rem;padding:.5rem .7rem;border:1px solid var(--line,#ddd);border-radius:8px;font:inherit">' + esc(x.teacher_feedback || '') + '</textarea>'
+              + '<button type="button" class="ge-us-save" style="background:#2E6E6A;color:#fff;border:none;border-radius:8px;padding:.55rem 1rem;font-weight:600;cursor:pointer">' + (done ? 'Güncelle' : 'Değerlendirmeyi Kaydet') + '</button>'
+              + '<span class="ge-us-msg ge-muted" style="font-size:.82rem;align-self:center"></span>'
+            + '</div>'
+          + '</details>';
+        }).join('');
+      }
+      (function bindUnitSubs() {
+        var box = document.getElementById('ge-unitsubs-list');
+        if (!box) return;
+        var p = document.getElementById('ge-us-pending'); if (p) p.addEventListener('change', renderUnitSubs);
+        var s = document.getElementById('ge-us-student'); if (s) s.addEventListener('change', renderUnitSubs);
+        box.addEventListener('click', async function (ev) {
+          var btn = ev.target && ev.target.closest ? ev.target.closest('.ge-us-save') : null;
+          if (!btn) return;
+          var item = btn.closest('.ge-us-item'); if (!item) return;
+          var id = item.getAttribute('data-usid');
+          var grade = (item.querySelector('.ge-us-grade').value || '').trim();
+          var fb = (item.querySelector('.ge-us-fb').value || '').trim();
+          var msg = item.querySelector('.ge-us-msg');
+          if (!fb) { if (msg) { msg.style.color = '#b33a3a'; msg.textContent = 'Kısa bir yorum yaz (öğrenci bunu görecek).'; } return; }
+          btn.disabled = true; if (msg) { msg.style.color = ''; msg.textContent = 'Kaydediliyor...'; }
+          try {
+            var sess = await sb.auth.getSession();
+            var uid = sess && sess.data && sess.data.session ? sess.data.session.user.id : null;
+            var r = await sb.from('ge_submissions').update({
+              teacher_feedback: fb, teacher_grade: grade || null, status: 'reviewed', reviewed_by: uid, reviewed_at: new Date().toISOString()
+            }).eq('id', id).select('id');
+            if (r.error) throw r.error;
+            if (!r.data || !r.data.length) throw new Error('Kayıt güncellenemedi (yetki).');
+            for (var i = 0; i < geUnitSubs.length; i++) if (geUnitSubs[i].id === id) { geUnitSubs[i].teacher_feedback = fb; geUnitSubs[i].teacher_grade = grade || null; geUnitSubs[i].status = 'reviewed'; }
+            renderUnitSubs();
+          } catch (err) {
+            btn.disabled = false;
+            if (msg) { msg.style.color = '#b33a3a'; msg.textContent = 'Kaydedilemedi: ' + (err.message || err); }
+          }
+        });
+      })();
 
       function renderGeUnlocks() {
         var box = document.getElementById('ge-unlocks');

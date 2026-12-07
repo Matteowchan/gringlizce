@@ -2144,6 +2144,45 @@
         <div id="ge-unlocks" class="ge-card"><p class="ge-muted">Yükleniyor...</p></div>
 
         <div class="ks-section-head" style="margin-top:2.2rem;">
+          <h2>Haftalık Paket</h2>
+          <span class="ks-section-hint">Tek tıkla: üniteyi aç + ünite sayfasını ata (otomatik takipli) + o ünitenin havuz ödevlerini ata.</span>
+        </div>
+        <div class="ge-card" id="ge-packet" style="padding:1rem">
+          <div class="ge-filter-bar" style="margin:0 0 .7rem">
+            <select id="ge-pk-track" title="Kategori"><option value="junior">Junior</option><option value="teen">Teen</option><option value="adult">Yetişkin</option></select>
+            <select id="ge-pk-level" title="Seviye"><option value="A1">A1</option><option value="A2">A2</option><option value="B1">B1</option><option value="B2">B2</option><option value="C1">C1</option><option value="C2">C2</option></select>
+            <select id="ge-pk-unit" title="Ünite"></select>
+            <label style="display:inline-flex;align-items:center;gap:6px;font-size:.9rem">Son tarih <input type="date" id="ge-pk-due" style="padding:.4rem .5rem;border:1px solid var(--line,#ddd);border-radius:8px;font:inherit"></label>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:1rem;font-size:.9rem;margin-bottom:.8rem">
+            <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="ge-pk-unlock" checked> Üniteyi aç (ünite sınırını yükselt)</label>
+            <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="ge-pk-page" checked> Ünite sayfasını ata</label>
+            <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="ge-pk-pool" checked> Havuz ödevlerini ata</label>
+          </div>
+          <div id="ge-pk-preview" class="ge-muted" style="font-size:.85rem;margin-bottom:.8rem"></div>
+          <button type="button" id="ge-pk-go" style="background:#EE6E2E;color:#fff;border:none;border-radius:8px;padding:.6rem 1.2rem;font-weight:700;cursor:pointer">Paketi Ata</button>
+          <span id="ge-pk-msg" style="margin-left:.8rem;font-size:.88rem"></span>
+        </div>
+
+        <div class="ks-section-head" style="margin-top:2.2rem;">
+          <h2>Sınıf Panosu</h2>
+          <span class="ks-section-hint">Öğrenci × ünite tablosu: o ünitede çözülen farklı soru sayısı. Yeşil = ünitenin büyük kısmı çalışıldı (30+ soru).</span>
+        </div>
+        <div class="ge-filter-bar">
+          <select id="ge-board-track" title="Kategori">
+            <option value="junior">Junior</option>
+            <option value="teen">Teen</option>
+            <option value="adult">Yetişkin</option>
+          </select>
+          <select id="ge-board-level" title="Seviye">
+            <option value="A1">A1</option><option value="A2">A2</option><option value="B1">B1</option>
+            <option value="B2">B2</option><option value="C1">C1</option><option value="C2">C2</option>
+          </select>
+          <button type="button" id="ge-board-load" style="background:#2E6E6A;color:#fff;border:none;border-radius:8px;padding:.5rem 1rem;font-weight:600;cursor:pointer">Panoyu Göster</button>
+        </div>
+        <div id="ge-board"><p class="ge-muted">Kategori ve seviye seçip "Panoyu Göster"e bas.</p></div>
+
+        <div class="ks-section-head" style="margin-top:2.2rem;">
           <h2>Ödev Havuzu</h2>
           <span class="ks-section-hint">Havuzdan ödev seç, son tarih belirle, sınıfa ata.</span>
         </div>
@@ -5047,6 +5086,7 @@
           renderGePool();
           renderGeAssigned();
           loadUnitSubs();
+          try { if (window.__geRefreshPacket) window.__geRefreshPacket(); } catch (e) {}
         } catch (err) {
           poolList.innerHTML = '<p style="color:#b33a3a; font-style:italic;">Yüklenemedi: ' + esc(err.message || err) + '</p>';
           assignedList.innerHTML = '';
@@ -5156,6 +5196,135 @@
             btn.disabled = false;
             if (msg) { msg.style.color = '#b33a3a'; msg.textContent = 'Kaydedilemedi: ' + (err.message || err); }
           }
+        });
+      })();
+
+      /* ===== Sınıf Panosu: öğrenci × ünite ilerleme tablosu (RPC ge_class_unit_progress; user_answers'tan türetilir) ===== */
+      (function bindGeBoard() {
+        var btn = document.getElementById('ge-board-load');
+        var box = document.getElementById('ge-board');
+        var selT = document.getElementById('ge-board-track'), selL = document.getElementById('ge-board-level');
+        if (!btn || !box || !selT || !selL) return;
+        var LSK = 'gri-ge-board-' + classId;
+        try { var sv = JSON.parse(localStorage.getItem(LSK) || 'null'); if (sv && sv.t && sv.l) { selT.value = sv.t; selL.value = sv.l; } } catch (e) {}
+        function unitCount(t, l) {
+          try { var pfx = t === 'junior' ? 'junior-' : (t === 'teen' ? 'teen-' : ''); var n = GE_UNIT_COUNTS[pfx] && GE_UNIT_COUNTS[pfx][l]; if (n) return n; } catch (e) {}
+          return 19;
+        }
+        btn.addEventListener('click', async function () {
+          var t = selT.value, l = selL.value;
+          try { localStorage.setItem(LSK, JSON.stringify({ t: t, l: l })); } catch (e) {}
+          var roster = (typeof students !== 'undefined' && students) ? students : [];
+          if (!roster.length) { box.innerHTML = '<p class="ge-muted">Sınıfta henüz öğrenci yok.</p>'; return; }
+          btn.disabled = true; box.innerHTML = '<p class="ge-muted">Yükleniyor...</p>';
+          try {
+            var r = await sb.rpc('ge_class_unit_progress', { p_class_id: classId, p_track: t, p_level: l });
+            if (r.error) throw r.error;
+            var map = {}; (r.data || []).forEach(function (x) { map[x.student_id + '|' + x.unit] = x; });
+            var n = unitCount(t, l);
+            var head = '<th style="position:sticky;left:0;background:var(--bg-card,#fff);text-align:left;padding:.4rem .6rem;min-width:11rem">Öğrenci</th>';
+            for (var u = 1; u <= n; u++) head += '<th style="padding:.3rem .25rem;font-size:.72rem;font-weight:700;min-width:1.9rem">' + u + '</th>';
+            head += '<th style="padding:.3rem .5rem;font-size:.72rem">Yıldız</th>';
+            var rows = roster.map(function (s) {
+              var tds = '', stars = 0;
+              for (var u = 1; u <= n; u++) {
+                var x = map[s.student_id + '|' + u];
+                var a = x ? (parseInt(x.answered, 10) || 0) : 0, c = x ? (parseInt(x.correct, 10) || 0) : 0;
+                var bg = a >= 30 ? '#6FCF6B' : (a >= 15 ? '#FFD79A' : (a > 0 ? '#FFF1D2' : 'transparent'));
+                var col = a >= 30 ? '#103d0c' : '#5c4a1e';
+                if (a >= 30) stars++;
+                var tip = a ? (a + ' soru · %' + Math.round(100 * c / a) + ' doğru' + (x.last_at ? ' · son: ' + fmtDateShort(x.last_at) : '')) : 'Henüz çalışılmadı';
+                tds += '<td title="Ünite ' + u + ' — ' + esc(tip) + '" style="text-align:center;padding:.3rem .15rem;font-size:.74rem;font-weight:700;background:' + bg + ';color:' + col + ';border:1px solid var(--line,#eee)">' + (a ? a : '') + '</td>';
+              }
+              return '<tr><td style="position:sticky;left:0;background:var(--bg-card,#fff);padding:.4rem .6rem;font-size:.85rem;white-space:nowrap;border:1px solid var(--line,#eee)">' + esc(s.student_email || '(e-posta yok)') + '</td>' + tds
+                + '<td style="text-align:center;font-weight:800;color:#C98A12;border:1px solid var(--line,#eee)">' + stars + '</td></tr>';
+            }).join('');
+            box.innerHTML = '<div class="ge-card" style="padding:.6rem;overflow-x:auto"><table style="border-collapse:collapse;width:max-content;min-width:100%"><thead><tr>' + head + '</tr></thead><tbody>' + rows + '</tbody></table>'
+              + '<p class="ge-muted" style="font-size:.8rem;margin:.6rem 0 0">Hücre = o ünitede çözülen farklı soru sayısı. Açık sarı: başladı · turuncu: yarıladı (15+) · yeşil: tamamladı (30+). Yıldız = yeşil ünite sayısı. Üzerine gelince doğruluk oranı görünür.</p></div>';
+          } catch (err) {
+            box.innerHTML = '<p style="color:#b33a3a; font-style:italic;">Yüklenemedi: ' + esc(err.message || err) + '</p>';
+          } finally { btn.disabled = false; }
+        });
+      })();
+
+      /* ===== Haftalık Paket: ünite kilidi + ünite sayfası (materyal, otomatik takip) + havuz ödevleri tek tıkla ===== */
+      (function bindGePacket() {
+        var go = document.getElementById('ge-pk-go');
+        var selT = document.getElementById('ge-pk-track'), selL = document.getElementById('ge-pk-level'), selU = document.getElementById('ge-pk-unit');
+        var due = document.getElementById('ge-pk-due'), prev = document.getElementById('ge-pk-preview'), msg = document.getElementById('ge-pk-msg');
+        if (!go || !selT || !selL || !selU) return;
+        var LSK = 'gri-ge-packet-' + classId;
+        var AUDTR = { junior: 'Junior', teen: 'Teen', adult: 'Yetişkin' };
+        function pfx(t) { return t === 'junior' ? 'junior-' : (t === 'teen' ? 'teen-' : ''); }
+        function unitCount(t, l) { try { var n = GE_UNIT_COUNTS[pfx(t)] && GE_UNIT_COUNTS[pfx(t)][l]; if (n) return n; } catch (e) {} return 19; }
+        function poolRows() {
+          var t = selT.value, l = selL.value, u = parseInt(selU.value, 10);
+          return (gePool || []).filter(function (x) { return x.active !== false && (x.audience || 'adult') === t && x.level === l && parseInt(x.unit, 10) === u; });
+        }
+        function fillUnits(keep) {
+          var n = unitCount(selT.value, selL.value), cur = keep || selU.value || '1', o = '';
+          for (var i = 1; i <= n; i++) o += '<option value="' + i + '">Ünite ' + i + '</option>';
+          selU.innerHTML = o; if (parseInt(cur, 10) <= n) selU.value = String(cur);
+        }
+        function refresh() {
+          if (selU.options.length !== unitCount(selT.value, selL.value)) fillUnits(selU.value);   // katalog geç yüklenir (GE_UNIT_COUNTS)
+          var rows = poolRows(); var asg = {}; (geAssigned || []).forEach(function (x) { asg[x.assignment_id] = 1; });
+          var fresh = rows.filter(function (x) { return !asg[x.id]; });
+          var sk = {}; fresh.forEach(function (x) { sk[x.skill] = (sk[x.skill] || 0) + 1; });
+          var parts = Object.keys(sk).map(function (k) { return (GE_SKILL_TR[k] || k) + ' ' + sk[k]; });
+          if (prev) prev.textContent = 'Bu ünite için havuzda ' + rows.length + ' ödev var' + (rows.length ? ' — atanacak yeni: ' + fresh.length + (parts.length ? ' (' + parts.join(', ') + ')' : '') : ' (havuz ödevi atanmayacak)') + '.';
+        }
+        try { var sv = JSON.parse(localStorage.getItem(LSK) || 'null'); if (sv) { selT.value = sv.t || 'junior'; selL.value = sv.l || 'A2'; fillUnits(sv.u || 1); } else { selL.value = 'A2'; fillUnits(1); } } catch (e) { fillUnits(1); }
+        if (due && !due.value) { var d = new Date(Date.now() + 7 * 864e5); due.value = d.toISOString().slice(0, 10); }
+        selT.addEventListener('change', function () { fillUnits(1); refresh(); });
+        selL.addEventListener('change', function () { fillUnits(1); refresh(); });
+        selU.addEventListener('change', refresh);
+        window.__geRefreshPacket = refresh;
+        go.addEventListener('click', async function () {
+          var t = selT.value, l = selL.value, u = parseInt(selU.value, 10);
+          var doUnlock = document.getElementById('ge-pk-unlock').checked, doPage = document.getElementById('ge-pk-page').checked, doPool = document.getElementById('ge-pk-pool').checked;
+          if (!doUnlock && !doPage && !doPool) { msg.style.color = '#b33a3a'; msg.textContent = 'En az bir seçenek işaretle.'; return; }
+          var dueStr = due && due.value ? due.value : null;
+          var dueIso = dueStr ? new Date(dueStr + 'T23:59:00').toISOString() : null;
+          go.disabled = true; msg.style.color = ''; msg.textContent = 'Atanıyor...';
+          var done = [];
+          try {
+            try { localStorage.setItem(LSK, JSON.stringify({ t: t, l: l, u: Math.min(u + 1, unitCount(t, l)) })); } catch (e) {}
+            if (doUnlock) {
+              var curMax = parseInt(geUnlockMap[l], 10) || 0;
+              if (u > curMax) {
+                var ur = await sb.from('class_unit_unlocks').upsert({ class_id: classId, level: l, max_unit: u }, { onConflict: 'class_id,level' });
+                if (ur.error) throw ur.error;
+                done.push('ünite sınırı ' + u);
+              } else { done.push('ünite zaten açık'); }
+            }
+            if (doPage) {
+              var url = 'genel-' + pfx(t) + l.toLowerCase() + '-unite-' + u + '.html';
+              var pr = await sb.rpc('create_assignment', {
+                p_class_id: classId, p_type: 'material',
+                p_title: AUDTR[t] + ' ' + l + ' · Ünite ' + u + ' (konu anlatımı + alıştırmalar)',
+                p_description: 'Üniteyi aç, bölümleri sırayla çalış. İlerlemen otomatik kaydedilir.',
+                p_config: { url: url, label: 'Ünite ' + u, count: 30 },
+                p_due_date: dueIso
+              });
+              if (pr.error) throw pr.error;
+              done.push('ünite sayfası');
+            }
+            if (doPool) {
+              var asg = {}; (geAssigned || []).forEach(function (x) { asg[x.assignment_id] = 1; });
+              var fresh = poolRows().filter(function (x) { return !asg[x.id]; });
+              if (fresh.length) {
+                var ir = await sb.from('class_assignments').insert(fresh.map(function (x) { return { class_id: classId, assignment_id: x.id, due_date: dueStr }; }));
+                if (ir.error) throw ir.error;
+              }
+              done.push(fresh.length + ' havuz ödevi');
+            }
+            msg.style.color = '#2E6E6A'; msg.textContent = 'Atandı: ' + done.join(' · ');
+            await loadGeTab();
+            try { if (typeof loadAssignments === 'function') loadAssignments(); } catch (e) {}
+          } catch (err) {
+            msg.style.color = '#b33a3a'; msg.textContent = 'Hata: ' + (err.message || err) + (done.length ? ' (tamamlanan: ' + done.join(', ') + ')' : '');
+          } finally { go.disabled = false; }
         });
       })();
 

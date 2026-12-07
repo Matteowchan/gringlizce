@@ -55,8 +55,12 @@
   function renderMCQ(task, base, slugBase){
     var h='<div class="ge-ltask"><div class="ge-linst">'+esc(task.instruction||"")+'</div>';
     task.items.forEach(function(it,i){ var n=base+i;
-      h+='<div class="ge-lq" data-slug="'+slugBase+'-'+n+'" data-a="'+it.answer+'"><div class="ge-lq-q"><b>'+n+'.</b> '+esc(it.q)+'</div>';
-      it.options.forEach(function(op,oi){ h+='<button type="button" class="ge-lopt" data-o="'+oi+'">'+String.fromCharCode(65+oi)+') '+esc(op)+'</button>'; });
+      // Şıkları deterministik karıştır (veri setlerinin çoğunda doğru cevap hep ilk şıktı). data-o = ORİJİNAL indeks → data-a ile puanlama aynen çalışır.
+      var ord=[]; for(var z=0;z<it.options.length;z++) ord.push(z);
+      ord=shuffle(ord, n*131 + String(it.q||"").length*17 + it.options.length);
+      var ac=""; ord.forEach(function(oi,p){ if(String(oi)===String(it.answer)) ac=String.fromCharCode(65+p)+") "+it.options[oi]; });
+      h+='<div class="ge-lq" data-slug="'+slugBase+'-'+n+'" data-a="'+it.answer+'" data-ac="'+esc(ac).replace(/"/g,"&quot;")+'"><div class="ge-lq-q"><b>'+n+'.</b> '+esc(it.q)+'</div>';
+      ord.forEach(function(oi,p){ h+='<button type="button" class="ge-lopt" data-o="'+oi+'">'+String.fromCharCode(65+p)+') '+esc(it.options[oi])+'</button>'; });
       h+='<div class="ge-lfb"></div></div>';
     });
     return h+'</div>';
@@ -125,7 +129,7 @@
         if(t==="gap") corr="Doğru: "+want.split("|")[0];
         else if(t==="match"||t==="order") corr="Doğru: "+want;
         else if(t==="tf") corr="Doğru: "+(want==="true"?"True":"False");
-        else corr="Doğru: "+String.fromCharCode(65+parseInt(want,10));
+        else corr="Doğru: "+(q.getAttribute("data-ac")||String.fromCharCode(65+parseInt(want,10)));
         fb.innerHTML=ok?"✓":"✗ "+esc(corr);
       }
       if(ok)correct++; rec(q.getAttribute("data-slug"), ok);

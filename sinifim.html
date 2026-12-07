@@ -3491,7 +3491,17 @@
               } else if (a.type === 'material') {
                 var matUrl = cfg.url || '#';
                 if (cfg.note) meta.push(cfg.note);
-                if (!isCompleted) {
+                // Genel İngilizce ünite sayfası: sunucu o ünitede çözülen soruları sayar (hedef > 1) → ilerleme çubuğu, elle işaretleme yok.
+                var matAuto = (parseInt(a.progress_target, 10) || 0) > 1;
+                if (matAuto) {
+                  bodyHtml = ''
+                    + '<div class="my-assign-progress">'
+                    + '<div class="my-assign-progress-bar"><div class="my-assign-progress-fill ' + (isCompleted ? 'completed' : '') + '" style="width:' + Math.min(pct, 100) + '%"></div></div>'
+                    + '<div class="my-assign-progress-text">' + a.progress_current + ' / ' + a.progress_target + ' soru</div>'
+                    + '</div>';
+                  actionsHtml = (isCompleted ? '<span class="my-assign-completed-pill">Tamamlandı</span>' : '')
+                    + '<a href="' + escMA(matUrl) + '" target="_blank" rel="noopener" class="my-assign-btn' + (isCompleted ? ' outline' : '') + '">' + (isCompleted ? 'Tekrar Aç →' : 'Üniteyi Aç →') + '</a>';
+                } else if (!isCompleted) {
                   actionsHtml = ''
                     + '<a href="' + escMA(matUrl) + '" target="_blank" rel="noopener" class="my-assign-btn">Aç →</a>'
                     + '<button class="my-assign-btn secondary" data-action="complete" data-id="' + escMA(a.assignment_id) + '" type="button">Tamamladım</button>';

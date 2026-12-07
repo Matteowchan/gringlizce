@@ -11,7 +11,7 @@
   var mode = root.getAttribute('data-jr');
   if (!mode) return;
   var m = /genel-junior-([a-c][12])-/i.exec(location.pathname) || [];
-  var lvl = (m[1] || 'a2').toLowerCase();
+  var lvl = (m[1] || root.getAttribute('data-jr-level') || 'a2').toLowerCase();
   var TR = (lvl === 'a1' || lvl === 'a2');            // A1-A2: Türkçe destek; B1+: İngilizce
   var HINT = (lvl === 'b1' || lvl === 'b2');           // B seviyelerinde küçük Türkçe satır
   var reduce = false;

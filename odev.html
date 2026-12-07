@@ -235,6 +235,8 @@
   :root[data-theme="dark"] .od-errcard a{color:var(--teal)}
   </style>
 <script src="assets/gri-premium-lock.js?v=1" defer></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@400;600;700;800&amp;display=swap">
+<link rel="stylesheet" href="assets/junior.css?v=2">
 </head>
 <body>
   <!-- Google Tag Manager (noscript) -->
@@ -391,6 +393,9 @@ function loadAll(){
   function step(){pend--;if(pend<=0)ready();}
   sb.from('ge_assignments').select('*').eq('id',AID).limit(1).then(function(r){
     if(r&&r.data&&r.data.length)ASG=r.data[0];
+    /* Junior ödevi: sıcak Junior teması + kutlama katmanı (junior.css/js). Diğer audience'lar etkilenmez. */
+    try{ if(ASG&&ASG.audience==='junior'){ var de=document.documentElement; de.setAttribute('data-jr','1'); de.setAttribute('data-jr-level',String(ASG.level||'A2').toLowerCase());
+      var js=document.createElement('script'); js.src='assets/junior.js?v=2'; js.defer=true; document.head.appendChild(js); } }catch(e){}
     step();
   },function(){step();});
   sb.rpc('ge_student_class_state').then(function(r){

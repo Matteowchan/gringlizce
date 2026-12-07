@@ -1764,6 +1764,7 @@
     }
     .ge-sub-row.has-sub { cursor: pointer; transition: background 0.12s; }
     .ge-sub-row.has-sub:hover { background: rgba(44, 88, 86, 0.04); }
+    .ks-level-select.unset { border-color:#EE6E2E !important; background:#FFF1D2 !important; box-shadow:0 0 0 2px rgba(238,110,46,.18); }
     .ks-level-select {
       background: var(--bg, #F4EFE3);
       border: 1px solid var(--line, #D9D2C4);
@@ -2984,6 +2985,7 @@
             var sid = sel.dataset.sid;
             var val = sel.value || null;
             sel.disabled = true;
+            sel.classList.toggle('unset', !val);
             try {
               var r = await sb.from('class_members')
                 .update({ assigned_level: val })
@@ -3009,6 +3011,8 @@
               var sel = rosterBody.querySelector('.ks-level-select[data-sid="' + m.student_id + '"]');
               if (sel) sel.value = m.assigned_level;
             });
+            // Seviyesi atanmamış öğrenci, ünite sayfalarında A1 varsayılır ve üst seviyelere kilitlenir → satırı işaretle.
+            rosterBody.querySelectorAll('.ks-level-select').forEach(function (s2) { s2.classList.toggle('unset', !s2.value); s2.title = s2.value ? 'Atanan seviye' : 'Seviye atanmadı — öğrenci yalnız A1 ünitelerini açabilir. Bir seviye seç.'; });
           } catch (e) { console.warn('[assigned_level]', e); }
         })();
         rosterBody.querySelectorAll('[data-action="remove"]').forEach(function (btn) {

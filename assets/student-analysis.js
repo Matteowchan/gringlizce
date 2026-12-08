@@ -639,7 +639,7 @@
     var pct = a.percent;
     var chipColor = pct != null ? accColor(pct) : 'var(--teal,#2C5856)';
     var when = fmtDate(a.completed_at);
-    var name = String(a.deneme_slug == null ? 'Deneme' : a.deneme_slug).replace(/^toefl-/, 'Deneme ').replace(/[-_]/g, ' ');
+    var name = String(a.deneme_slug == null ? 'Deneme' : a.deneme_slug).replace(/^toefl-ibt-(\w+)$/, function (m, x) { return 'iBT Deneme ' + x.toUpperCase(); }).replace(/^toefl-/, 'Deneme ').replace(/[-_]/g, ' ');
     var head = '<summary><span class="ga-secname">' + esc(name) + '</span>'
       + (when ? ' <span class="ga-when">' + esc(when) + '</span>' : '')
       + '<span class="ga-bchip" style="background:' + chipColor + '">' + (pct != null ? '%' + pct : '—') + (a.total_raw != null ? ' · ' + a.total_raw + '/' + (a.total_max != null ? a.total_max : '—') : '') + '</span></summary>';

@@ -20,7 +20,7 @@
   <link rel="stylesheet" href="assets/site-overrides.css?v=20261005">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/grimeet-schedule.js?v=59" defer></script>
-  <script src="assets/student-analysis.js?v=12" defer></script>
+  <script src="assets/student-analysis.js?v=13" defer></script>
   <script src="assets/users.js"></script>
   <script src="assets/auth.js"></script>
   <script src="assets/gri-cat.js"></script>
@@ -3135,9 +3135,9 @@
           var html = '';
           // TOEFL (detay genisletilebilir)
           html += block('TOEFL Deneme', (d.toefl||[]).map(function(a){
-            return '<details class="se-row" data-kind="toefl" data-slug="'+esc(a.slug)+'"><summary><span class="se-name">'+esc(/^toefl-ibt-/.test(a.slug||'')?('iBT Deneme '+String(a.slug).slice(10).toUpperCase()):(a.slug||'').replace('toefl-','Deneme '))+'</span>'
+            return '<details class="se-row" data-kind="toefl" data-slug="'+esc(a.slug)+'"><summary><span class="se-name">'+esc((function(s){ var m; if((m=/^toefl-ibt-(\w+)$/.exec(s))) return 'iBT Deneme '+m[1].toUpperCase(); if((m=/^toefl-ctw-(\w+)$/.exec(s))) return 'Complete the Words Set '+m[1]; if((m=/^toefl-bas-(\w+)$/.exec(s))) return 'Build a Sentence Set '+m[1]; return s.replace('toefl-','Deneme '); })(String(a.slug||'')))+'</span>'
               + '<span class="se-score">'+a.total+'/'+a.max+' · %'+a.pct+'</span><span class="se-date">'+dt(a.date)+'</span></summary>'
-              + (/^toefl-ibt-/.test(a.slug||'') ? '<div class="se-sub">2026 formatı · Reading, Listening ve Build a Sentence puanlanır</div>' : '<div class="se-sub">Grammar '+a.grammar+'/18 · Spelling '+a.spelling+'/9 · Reading '+a.reading+'/25</div>')
+              + (/^toefl-ibt-/.test(a.slug||'') ? '<div class="se-sub">2026 formatı · Reading, Listening ve Build a Sentence puanlanır</div>' : /^toefl-(ctw|bas)-/.test(a.slug||'') ? '<div class="se-sub">Pratik seti · '+(/^toefl-ctw-/.test(a.slug)?'harf tamamlama, 10 paragraf':'cümle kurma, 40 madde')+'</div>' : '<div class="se-sub">Grammar '+a.grammar+'/18 · Spelling '+a.spelling+'/9 · Reading '+a.reading+'/25</div>')
               + '<div class="se-detail"><p class="sd-tab-loading">Doğru/yanlış dökümü için aç…</p></div></details>';
           }));
           html += block('SAT Deneme', (d.sat||[]).map(function(a){
@@ -3209,6 +3209,24 @@
                     return '<div class="se-q">'+badge+' <b>'+esc(q.n)+'.</b> '+stem+ans+(q.exp?'<div class="se-exp">'+q.exp+'</div>':'')+'</div>';
                   }).join('');
                 } else {
+                  if (/^toefl-(ctw|bas)-/.test(det.dataset.slug||'')) {
+                    var pr = await sb.rpc('teacher_toefl_ibt_detail', { p_class_id: classId, p_user_id: studentId, p_slug: det.dataset.slug });
+                    if (pr.error) throw pr.error;
+                    var pd = pr.data; if(!pd){ box.innerHTML='<p class="sd-tab-loading">Detay bulunamadı.</p>'; return; }
+                    var pmin = pd.seconds ? ('<div class="se-sub">Süre '+Math.floor(pd.seconds/60)+' dk '+(pd.seconds%60)+' sn</div>') : '';
+                    if (pd.format === 'ctw') {
+                      box.innerHTML = pmin + (pd.paragraphs||[]).map(function(r){
+                        return '<div class="se-q"><b>'+esc(r.n)+'.</b> <span lang="en">'+esc(r.title||'')+'</span> · <span class="'+(r.score>=16?'ok':'bad')+'">'+esc(r.score)+'/20</span>'
+                          + ((r.missed&&r.missed.length)?'<div class="se-exp" lang="en">Kaçırdığı kelimeler: '+esc(r.missed.join(', '))+'</div>':'')+'</div>';
+                      }).join('');
+                    } else {
+                      var pw = pd.wrong||[];
+                      box.innerHTML = pmin + (pw.length ? pw.map(function(w){
+                        return '<div class="se-q"><b>'+esc(w.n)+'.</b> <span class="bad" lang="en">'+(w.given?esc(w.given):'boş')+'</span><div class="se-exp" lang="en">Doğrusu: '+esc(w.answer||'')+'</div></div>';
+                      }).join('') : '<p class="sd-tab-loading">Bütün cümleler doğru.</p>');
+                    }
+                    return;
+                  }
                   if (/^toefl-ibt-/.test(det.dataset.slug||'')) {
                     var br = await sb.rpc('teacher_toefl_ibt_detail', { p_class_id: classId, p_user_id: studentId, p_slug: det.dataset.slug });
                     if (br.error) throw br.error;

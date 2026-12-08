@@ -129,6 +129,7 @@
   <script src="assets/gri-premium.js?v=8" defer></script>
   <script src="assets/gri-sozluk.js?v=9" defer></script>
   <script src="assets/gri-ui-en.js?v=3" defer></script>
+  <script src="assets/gri-build-sentence.js?v=1" defer></script>
 </head>
 <body data-cat="toefl">
   <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-WN2KGM8J" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
@@ -326,14 +327,10 @@
       return h+'</div>';
     }
     function buildItemHtml(b){
-      const st=A.build[b.n]||[]; let si=0;
-      const line=b.template.map(t=>{ if(t!=='_') return '<span lang="en">'+esc(t)+'</span>'; const idx=si++, ci=st[idx]; const full=(ci!=null); return '<button type="button" class="slot'+(full?' full':'')+'" data-bn="'+b.n+'" data-slot="'+idx+'" lang="en">'+(full?esc(b.words[ci]):'&nbsp;')+'</button>'; }).join(' ');
-      const used={}; st.forEach(ci=>{ if(ci!=null) used[ci]=1; });
-      const chips=b.words.map((w,ci)=>'<button type="button" class="chip" data-bn="'+b.n+'" data-chip="'+ci+'"'+(used[ci]?' disabled':'')+' lang="en">'+esc(w)+'</button>').join('');
-      return '<p class="bs-ctx"><span class="qn" style="font-weight:700;color:var(--tf-teal)">'+b.n+'.</span> <span lang="en">'+esc(b.context)+'</span></p><div class="bs-line">'+line+'</div><div class="chips">'+chips+'</div>';
+      return '<p class="bs-ctx"><span class="qn" style="font-weight:700;color:var(--tf-teal)">'+b.n+'.</span> <span lang="en">'+esc(b.context)+'</span></p>'+window.GriBuild.itemHtml(b, A.build[b.n]||(A.build[b.n]=[]));
     }
     function renderBuild(){
-      let h='<div class="sb-card">'+head('Writing Section','Build a Sentence','Kelimelere dokunarak boşlukları sırayla doldur ve dilbilgisi açısından doğru cümleyi kur. Bir kelimeyi geri almak için yerleştirdiğin kutuya dokun.');
+      let h='<div class="sb-card">'+head('Writing Section','Build a Sentence','Kelimeleri sürükleyip kutulara bırakarak dilbilgisi açısından doğru cümleyi kur; her parça bir kez kullanılır. Yerini değiştirmek için kutudaki kelimeyi başka kutuya taşı, geri almak için kutuya dokun. Dokunarak da yerleştirebilirsin: kelime ilk boş kutuya gider.');
       T.writing.build.forEach(b=>{ h+='<div class="q" data-build="'+b.n+'">'+buildItemHtml(b)+'</div>'; });
       return h+'</div>';
     }
@@ -396,9 +393,8 @@
       if(b.hasAttribute('data-alt')){ showTs(b.getAttribute('data-alt')); return; }
       if(b.hasAttribute('data-show')){ showTs(b.getAttribute('data-show')); return; }
       if(b.hasAttribute('data-rec')){ toggleRec(b); return; }
-      if(b.hasAttribute('data-chip')){ const n=+b.getAttribute('data-bn'), ci=+b.getAttribute('data-chip'), it=T.writing.build.find(x=>x.n===n), st=A.build[n]||(A.build[n]=[]); const slots=it.template.filter(t=>t==='_').length; for(let i=0;i<slots;i++){ if(st[i]==null){ st[i]=ci; break; } } redrawBuild(n); save(); return; }
-      if(b.hasAttribute('data-slot')){ const n=+b.getAttribute('data-bn'), st=A.build[n]||[]; st[+b.getAttribute('data-slot')]=null; A.build[n]=st; redrawBuild(n); save(); return; }
     });
+    window.GriBuild.attach(app,{ item:function(n){ return T?T.writing.build.find(x=>x.n===n):null; }, state:function(n){ return A.build[n]||(A.build[n]=[]); }, changed:function(n){ redrawBuild(n); save(); } });
     function redrawBuild(n){ const el=app.querySelector('[data-build="'+n+'"]'), it=T.writing.build.find(x=>x.n===n); if(el&&it) el.innerHTML=buildItemHtml(it); }
     function showTs(ref){ const el=app.querySelector('[data-ts="'+ref+'"]'); if(el){ el.innerHTML=transcriptHtml(ref); el.classList.remove('hide'); } }
 
@@ -448,7 +444,7 @@
 
     /* ---------- scoring ---------- */
     function ctItems(mi){ const out=[]; let i=0; String(T.reading[mi].ctest.text).replace(/([A-Za-z']*)\{([^}]*)\}/g,function(_,pre,miss){ out.push({key:'r'+(mi+1)+'-'+(i++), pre:pre, miss:miss}); return _; }); return out; }
-    function buildOk(b){ const st=A.build[b.n]||[]; const slots=b.template.filter(t=>t==='_').length; if(st.length<slots) return false; for(let i=0;i<slots;i++){ if(st[i]==null) return false; if(String(b.words[st[i]]).toLowerCase()!==String(b.order[i]).toLowerCase()) return false; } return true; }
+    function buildOk(b){ return window.GriBuild.correct(b, A.build[b.n]); }
     function score(){
       const r=[0,0], l=[0,0], w=[0,0];
       T.reading.forEach((M,mi)=>{ ctItems(mi).forEach(c=>{ r[1]++; if((A.ct[c.key]||'').trim().toLowerCase()===c.miss.toLowerCase()) r[0]++; }); M.sets.forEach(s=>s.questions.forEach(q=>{ r[1]++; if(A.mcq['r'+(mi+1)+'-'+q.n]===q.c) r[0]++; })); });

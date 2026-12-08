@@ -4272,7 +4272,7 @@
             + (href?'<a href="'+href+'" style="font-size:.8rem;color:var(--teal,#2C5856);text-decoration:none;font-weight:600">Tümü →</a>':'')+'</div>'+items+'</div>';
         }
         var html='';
-        html += grp('TOEFL Deneme', (d.toefl||[]).map(function(a){ return {name:esc2(/^toefl-ibt-/.test(a.slug||'')?('iBT Deneme '+String(a.slug).slice(10).toUpperCase()):(a.slug||'').replace('toefl-','Deneme ')), score:a.total+'/'+a.max+' · %'+a.pct, date:a.date}; }), 'toefl-denemeler');
+        html += grp('TOEFL Deneme', (d.toefl||[]).map(function(a){ return {name:esc2((function(s){ var m; if((m=/^toefl-ibt-(\w+)$/.exec(s))) return 'iBT Deneme '+m[1].toUpperCase(); if((m=/^toefl-ctw-(\w+)$/.exec(s))) return 'Complete the Words Set '+m[1]; if((m=/^toefl-bas-(\w+)$/.exec(s))) return 'Build a Sentence Set '+m[1]; return s.replace('toefl-','Deneme '); })(String(a.slug||''))), score:a.total+'/'+a.max+' · %'+a.pct, date:a.date}; }), 'toefl-denemeler');
         html += grp('SAT Deneme', (d.sat||[]).map(function(a){ return {name:esc2((a.slug||'').replace('full-','Tam ')), score:(a.total||'-')+' (RW '+(a.rw||'-')+'/Math '+(a.math||'-')+')', date:a.date}; }), 'sat-denemeler-rw');
         html += grp('Üniversite Hazırlık', (d.hazirlik||[]).map(function(a){ return {name:esc2(a.set||'Deneme')+(a.passed?' ✓':''), score:(a.total!=null?a.total:'-')+'/100', date:a.date}; }), 'universite-hazirlik-atlama-denemeler');
         html += grp('Seviye Tespit', (d.placement||[]).map(function(a){ return {name:'CEFR '+esc2(a.cefr||'-'), score:'%'+(a.pct||0), date:a.date}; }), null);

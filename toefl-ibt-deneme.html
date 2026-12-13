@@ -237,7 +237,7 @@
     }
     if(TTS){ loadVoices(); try{ speechSynthesis.addEventListener('voiceschanged',loadVoices); }catch(e){ speechSynthesis.onvoiceschanged=loadVoices; } }
     function sentences(t){ return (String(t).match(/[^.!?]+[.!?]+["')\]]*\s*|[^.!?]+$/g)||[String(t)]).map(x=>x.trim()).filter(Boolean); }
-    function stopSpeak(){ speakTok++; try{ if(TTS) speechSynthesis.cancel(); }catch(e){} if(playingBtn){ setPlayBtn(playingBtn,false); playingBtn=null; } }
+    function stopSpeak(){ speakTok++; recEnd=0; try{ if(recAud) recAud.pause(); }catch(e){} try{ if(TTS) speechSynthesis.cancel(); }catch(e){} if(playingBtn){ setPlayBtn(playingBtn,false); playingBtn=null; } }
     function setPlayBtn(b,on){ b.classList.toggle('on',on); const lab=b.querySelector('.lab'); if(lab) lab.textContent=on?'Durdur':(b.getAttribute('data-label')||'Dinle'); const n=b.querySelector('.n'); const c=plays[b.getAttribute('data-play')]||0; if(n) n.textContent=c?('· '+c+'. dinleme'):''; }
     function speak(parts, btn, done){
       stopSpeak(); if(!TTS){ done&&done(); return; }
@@ -252,6 +252,45 @@
         u.onend=next; u.onerror=next;
         try{ speechSynthesis.speak(u); }catch(e){ next(); }
       })();
+    }
+    /* ---------- kayıtlı ses (A, B, C): modül başına tek mp3, madde başına [başlangıç, bitiş] ---------- */
+    const REC_IDS=['a','b','c'];
+    let REC=null, recAud=null, recEnd=0, recBlob={};
+    function recSeg(ref){
+      if(!REC) return null; const p=ref.split('|'); if(p[0]!=='l1'&&p[0]!=='l2') return null;
+      const M=REC[p[0]==='l1'?0:1]; if(!M) return null;
+      const it=(p[1]==='r'?M.responses:M.sets)[+p[2]];
+      return (it&&it.t)?{src:M.audio, s:it.t[0], e:it.t[1]}:null;
+    }
+    function recFail(ref, btn, my){ if(my!==speakTok) return; REC=null; if(TTS) speak(partsFor(ref), btn); else { stopSpeak(); showTs(ref); } }
+    function recPlay(ref, seg, btn){
+      stopSpeak(); const my=speakTok;
+      if(!recAud){
+        recAud=new Audio(); recAud.preload='auto';
+        recAud.addEventListener('timeupdate',function(){ if(recEnd&&recAud.currentTime>=recEnd){ stopSpeak(); } });
+        recAud.addEventListener('ended',function(){ if(recEnd) stopSpeak(); });
+      }
+      const a=recAud; playingBtn=btn; setPlayBtn(btn,true);
+      const start=function(){
+        if(my!==speakTok) return;
+        try{ a.currentTime=seg.s; }catch(e){}
+        recEnd=seg.e; const pr=a.play(); if(pr&&pr.catch) pr.catch(function(){ recFail(ref,btn,my); });
+      };
+      const canSeek=function(){ try{ return a.seekable.length>0 && a.seekable.end(a.seekable.length-1)>=seg.e-1; }catch(e){ return false; } };
+      const viaBlob=function(){
+        if(recBlob[seg.src]){ use(recBlob[seg.src], true); return; }
+        fetch(seg.src).then(function(r){ if(!r.ok) throw new Error('http '+r.status); return r.blob(); }).then(function(b){ recBlob[seg.src]=URL.createObjectURL(b); use(recBlob[seg.src], true); }).catch(function(){ recFail(ref,btn,my); });
+      };
+      const use=function(url, isBlob){
+        if(my!==speakTok) return;
+        const ready=function(){ if(my!==speakTok) return; if(canSeek()) start(); else if(!isBlob) viaBlob(); else recFail(ref,btn,my); };
+        if(a.getAttribute('data-src')===url && a.readyState>=1){ ready(); return; }
+        a.setAttribute('data-src',url);
+        a.addEventListener('loadedmetadata',ready,{once:true});
+        a.addEventListener('error',function(){ if(isBlob) recFail(ref,btn,my); else viaBlob(); },{once:true});
+        a.src=url; a.load();
+      };
+      use(recBlob[seg.src]||seg.src, !!recBlob[seg.src]);
     }
     function gOf(s, alt){ if(s==='Man') return 'm'; if(s==='Woman') return 'f'; return alt; }
     // ref: "l1|r|3" (response) · "l1|s|2" (set) · "sr|4" · "si|2"
@@ -317,7 +356,8 @@
     function renderListening(mi){
       const M=T.listening[mi], k='l'+(mi+1);
       let h='<div class="sb-card">'+head('Listening Section','Module '+(mi+1),'Her kaydı dinle ve soruları cevapla. Gerçek sınavda her kayıt yalnızca bir kez çalınır; burada tekrar dinleyebilirsin.');
-      if(!TTS) h+='<p class="instr" style="color:#a5402c">Tarayıcın sesli okumayı desteklemiyor. Her madde için “Metni göster” ile devam edebilirsin.</p>';
+      if(REC) h+='<p class="instr">Bu denemenin dinleme bölümü kayıtlı sesle çalınır. Her kayıt soru numarasıyla ya da “Listen to…” anonsuyla başlar.</p>';
+      else if(!TTS) h+='<p class="instr" style="color:#a5402c">Tarayıcın sesli okumayı desteklemiyor. Her madde için “Metni göster” ile devam edebilirsin.</p>';
       h+='<h3 lang="en">Choose the best response.</h3>';
       M.responses.forEach((it,i)=>{ h+='<div class="q"><p class="stem"><span class="qn">'+it.n+'.</span></p>'+audHtml(k+'|r|'+i,'Dinle')+'<div class="opts">'+(it.o||[]).map((t,j)=>{ const cur=A.mcq[k+'-'+it.n]; return '<label class="opt'+(cur===j?' sel':'')+'"><input type="radio" name="'+k+'-'+it.n+'" value="'+j+'"'+(cur===j?' checked':'')+'><span class="l">'+LET[j]+')</span><span lang="en">'+esc(t)+'</span></label>'; }).join('')+'</div></div>'; });
       M.sets.forEach((s,si)=>{
@@ -389,7 +429,7 @@
     app.addEventListener('input',function(e){ const t=e.target; if(t.getAttribute&&t.getAttribute('data-ct')){ A.ct[t.getAttribute('data-ct')]=t.value; } else if(t.id==='taEmail'){ A.email=t.value; updWc(); } else if(t.id==='taDisc'){ A.disc=t.value; updWc(); } });
     app.addEventListener('click',function(e){
       const b=e.target.closest('button'); if(!b||!app.contains(b)) return;
-      if(b.hasAttribute('data-play')){ const ref=b.getAttribute('data-play'); if(playingBtn===b){ stopSpeak(); return; } plays[ref]=(plays[ref]||0)+1; if(!TTS){ showTs(ref); return; } speak(partsFor(ref), b); return; }
+      if(b.hasAttribute('data-play')){ const ref=b.getAttribute('data-play'); if(playingBtn===b){ stopSpeak(); return; } plays[ref]=(plays[ref]||0)+1; const seg=recSeg(ref); if(seg){ recPlay(ref, seg, b); return; } if(!TTS){ showTs(ref); return; } speak(partsFor(ref), b); return; }
       if(b.hasAttribute('data-alt')){ showTs(b.getAttribute('data-alt')); return; }
       if(b.hasAttribute('data-show')){ showTs(b.getAttribute('data-show')); return; }
       if(b.hasAttribute('data-rec')){ toggleRec(b); return; }
@@ -528,6 +568,15 @@
         const res=await fetch('assets/toefl-ibt/test-'+TID+'.json?v=1'); if(!res.ok) throw new Error('http '+res.status);
         T=await res.json();
       }catch(e){ console.error(e); btn.textContent='Yüklenemedi'; return; }
+      if(REC_IDS.indexOf(TID)>=0){
+        try{
+          const r2=await fetch('assets/toefl-ibt/lis-'+TID+'.json?v=1');
+          if(r2.ok){
+            const L=await r2.json(), ok=L.modules.length===T.listening.length && L.modules.every(function(m,i){ const M=T.listening[i]; return m.responses.length===M.responses.length && m.sets.length===M.sets.length && m.responses.every(function(x,j){ return x.prompt===M.responses[j].prompt; }); });
+            if(ok){ REC=L.modules; const sn=document.getElementById('startNote'); if(sn) sn.innerHTML=sn.innerHTML.replace('Dinleme bölümü tarayıcının İngilizce seslendirmesini kullanır','Dinleme bölümü kayıtlı sesle çalınır'); }
+          }
+        }catch(e){ console.warn('kayıtlı ses yüklenemedi, tarayıcı sesi kullanılacak', e); }
+      }
       const nm='TOEFL iBT Deneme '+TID.toUpperCase();
       document.getElementById('crumbName').textContent='iBT Deneme '+TID.toUpperCase();
       document.getElementById('startTitle').textContent=nm;

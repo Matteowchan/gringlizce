@@ -148,6 +148,8 @@ var EXAMS=[
       {name:"5 set: standart, orta-zor ve zor",s:"todo",href:"toefl-build-a-sentence"}]},
     {name:"Listening Practice",desc:"Kayıtlı sesli dinleme testleri - test başına 2 modül, 34 soru, Türkçe açıklamalı",state:"live",lessons:[
       {name:"3 test: kısa sorular, konuşmalar, duyurular, dersler",s:"todo",href:"toefl-listening-practice"}]},
+    {name:"Speaking Practice",desc:"Kayıtlı sesli konuşma setleri - 7 cümle Listen and Repeat, 4 soru Take an Interview, örnek cevaplı",state:"live",lessons:[
+      {name:"4 set: dinle-tekrar et ve 45 saniyelik mülakat cevapları",s:"todo",href:"toefl-speaking-practice"}]},
     {name:"Spelling ve Kelime Yazımı",desc:"Akademik kelime yazımı, word form, Complete the Words - 40 puanlı madde",state:"live",lessons:[
       {name:"Dört yazım drilli, 40 madde",s:"todo",href:"toefl-spelling"}]},
     {name:"Gramer Drill",desc:"Altı konu, 30 çoktan seçmeli, Türkçe açıklamalı",state:"live",lessons:[

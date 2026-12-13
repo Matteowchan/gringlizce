@@ -111,6 +111,14 @@
     .tf-break-c .l{font-family:var(--font-ui,Inter),sans-serif;font-size:.72rem;text-transform:uppercase;letter-spacing:.03em;color:var(--tf-muted);margin-top:.2rem}
     .tf-rev-sec{font-family:var(--font-display,serif);font-size:1.4rem;color:var(--tf-text);margin:1.8rem 0 .3rem;padding-top:1rem;border-top:2px solid var(--tf-border);text-align:left}
     .tf-rev-sub{font-family:var(--font-ui,Inter),sans-serif;font-size:.9rem;font-weight:700;color:var(--tf-teald);margin:1.2rem 0 .3rem;text-align:left}
+    .ai-st{font-size:.72rem;color:var(--tf-muted);margin-top:.25rem;min-height:1em}
+    .ai-box{margin-top:.8rem;border:1px solid var(--tf-border);border-left:4px solid var(--tf-teald,#2C5856);border-radius:10px;padding:.8rem 1rem;background:var(--tf-card);text-align:left}
+    .ai-box .sc{font-family:var(--font-display,serif);font-size:1.3rem;font-weight:700;color:var(--tf-text)}
+    .ai-box .sec{font-family:var(--font-ui,Inter),sans-serif;font-size:.74rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--tf-teald,#2C5856);margin:.7rem 0 .2rem}
+    .ai-box p{margin:.25rem 0;font-size:.93rem;line-height:1.6;color:var(--tf-text)}
+    .ai-box .mis{margin:.35rem 0;padding:.4rem .6rem;background:var(--tf-soft);border-radius:8px;font-size:.9rem;line-height:1.5}
+    .ai-box .mis .o{color:#a5402c;text-decoration:line-through}.ai-box .mis .c{color:#2b7a56;font-weight:700}
+    .ai-box.err{border-left-color:#a5402c}.ai-box.wait{border-left-color:#B78A2E}
     .tf-rev-q{background:var(--tf-card);border:1px solid var(--tf-border);border-radius:12px;padding:1.1rem 1.25rem;margin:.9rem 0;text-align:left}
     .tf-rev-q .stem{margin:0;font-weight:600;color:var(--tf-text)}
     .tf-rev-o{display:flex;gap:.6rem;align-items:flex-start;padding:.4rem .6rem;border-radius:8px;font-size:.94rem;line-height:1.4;margin-bottom:.25rem;color:var(--tf-text)}
@@ -142,7 +150,7 @@
     <header class="tf-hero">
       <span class="tf-eyebrow" lang="en">TOEFL iBT · 2026 Format Practice Test</span>
       <h1 id="startTitle">TOEFL iBT Deneme</h1>
-      <p id="startLead">Ocak 2026 formatında özgün tam deneme: iki modüllü Reading ve Listening, üç görevli Writing ve iki görevli Speaking. Bitince puanını, her soru için Türkçe açıklamayı, dinleme metinlerini ve yazma görevleri için örnek cevapları görürsün.</p>
+      <p id="startLead">Ocak 2026 formatında özgün tam deneme: iki modüllü Reading ve Listening, üç görevli Writing ve iki görevli Speaking. Bitince puanını, her soru için Türkçe açıklamayı, dinleme metinlerini ve yazma görevleri için örnek cevapları görürsün. Email ve Academic Discussion yazıların giriş yaptıysan Gri tarafından ETS'nin 0-5 ölçeğinde otomatik puanlanır.</p>
     </header>
     <div class="tf-info">
       <div class="tf-info-c"><div class="n" id="infoQ">84</div><div class="l">Puanlanan madde</div></div>
@@ -183,7 +191,11 @@
         <div class="tf-break-c"><div class="n" id="brListening">0</div><div class="l" lang="en">Listening</div></div>
         <div class="tf-break-c"><div class="n" id="brBuild">0</div><div class="l" lang="en">Build a Sentence</div></div>
       </div>
-      <p class="tf-note" style="margin-top:0">Email, Academic Discussion ve Speaking görevleri otomatik puanlanmaz. Yazdıkların aşağıda örnek cevaplarla birlikte duruyor; kendi metnini örnekle karşılaştır.</p>
+      <div class="tf-break" style="grid-template-columns:repeat(2,1fr);margin-top:0">
+        <div class="tf-break-c"><div class="n" id="brEmail">…</div><div class="l">Email · Gri (0-5)</div><div class="ai-st" id="stEmail"></div></div>
+        <div class="tf-break-c"><div class="n" id="brDisc">…</div><div class="l">Academic Discussion · Gri (0-5)</div><div class="ai-st" id="stDisc"></div></div>
+      </div>
+      <p class="tf-note" style="margin-top:0" id="aiNote">Email ve Academic Discussion yazıların Gri tarafından ETS'nin 0-5 ölçeğinde puanlanıyor; ayrıntılı geri bildirim aşağıdaki incelemede. Speaking görevleri otomatik puanlanmaz; kayıtlarını örnek cevaplarla karşılaştır.</p>
       <div style="display:flex;gap:.7rem;justify-content:center;flex-wrap:wrap;margin-top:1rem">
         <button class="btn" id="reviewBtn">Çözümleri İncele</button>
         <a class="btn ghost" href="toefl-denemeler">Diğer Denemeler</a>
@@ -379,14 +391,14 @@
       let h='<div class="sb-card">'+head('Writing Section','Write an Email','Durumu oku ve e-postayı yaz. Süre: '+(E.minutes||7)+' dakika. Tam cümlelerle, yazabildiğin kadar yaz.');
       h+='<div class="passage" lang="en"><p>'+esc(E.situation)+'</p><p>'+esc(E.task||'')+'</p><ul style="margin:.2rem 0 0 1.1rem;padding:0">'+(E.bullets||[]).map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>';
       h+='<div class="mail" lang="en" style="margin-bottom:.6rem"><div class="hd" style="border:none;margin:0;padding:0"><div><b>To:</b> '+esc(E.to)+'</div><div><b>Subject:</b> '+esc(E.subject)+'</div></div></div>';
-      h+='<textarea class="wr-ta" id="taEmail" lang="en" spellcheck="false" placeholder="Write your email here...">'+esc(A.email)+'</textarea><div class="wr-meta"><span id="wcEmail">0 kelime</span><span>Otomatik puanlanmaz; sonuçta örnek cevapla karşılaştırırsın.</span></div>';
+      h+='<textarea class="wr-ta" id="taEmail" lang="en" spellcheck="false" placeholder="Write your email here...">'+esc(A.email)+'</textarea><div class="wr-meta"><span id="wcEmail">0 kelime</span><span>Sonuçta Gri 0-5 ETS ölçeğinde puanlar (giriş gerekir).</span></div>';
       return h+'</div>';
     }
     function renderDisc(){
       const D=T.writing.discussion;
       let h='<div class="sb-card">'+head('Writing Section','Write for an Academic Discussion','Profesörün sorusunu ve iki öğrencinin yazdıklarını oku, tartışmaya kendi katkını yaz. Süre: '+(D.minutes||10)+' dakika. Etkili bir cevap en az 100 kelime içerir.');
       h+='<p class="instr" lang="en">'+esc(D.intro)+'</p><div class="post" lang="en"><b>Professor:</b> '+esc(D.professor)+'</div>'+(D.posts||[]).map(p=>'<div class="post" lang="en"><b>'+esc(p.name)+':</b> '+esc(p.text)+'</div>').join('');
-      h+='<textarea class="wr-ta" id="taDisc" lang="en" spellcheck="false" placeholder="Write your post here...">'+esc(A.disc)+'</textarea><div class="wr-meta"><span id="wcDisc">0 kelime</span><span>Hedef: en az 100 kelime</span></div>';
+      h+='<textarea class="wr-ta" id="taDisc" lang="en" spellcheck="false" placeholder="Write your post here...">'+esc(A.disc)+'</textarea><div class="wr-meta"><span id="wcDisc">0 kelime</span><span>Hedef: en az 100 kelime · Sonuçta Gri 0-5 ölçeğinde puanlar</span></div>';
       return h+'</div>';
     }
     function spkRow(ref, n, playLabel, maxSec){
@@ -512,10 +524,52 @@
         const {data:{session}}=await sb.auth.getSession(); const note=document.getElementById('saveNote');
         if(session&&session.user){
           const payload={v:2,format:'ibt-2026',scores:{reading:s.r,listening:s.l,build:s.w},mcq:A.mcq,ct:A.ct,build:A.build,email:A.email,discussion:A.disc};
-          const {error}=await sb.from('toefl_deneme_attempts').insert({user_id:session.user.id,deneme_slug:'toefl-ibt-'+TID,total_raw:s.total,total_max:s.max,percent:s.pct,answers:payload,completed_at:new Date().toISOString()});
+          const {data:ins,error}=await sb.from('toefl_deneme_attempts').insert({user_id:session.user.id,deneme_slug:'toefl-ibt-'+TID,total_raw:s.total,total_max:s.max,percent:s.pct,answers:payload,completed_at:new Date().toISOString()}).select('id').single();
           note.textContent=error?'Sonuç kaydedilemedi.':'Sonucun kaydedildi — panelinden görebilirsin.';
-        } else note.textContent='Giriş yapmadığın için sonuç kaydedilmedi.';
-      }catch(e){}
+          gradeWriting(session, ins?ins.id:null, payload);
+        } else { note.textContent='Giriş yapmadığın için sonuç kaydedilmedi.'; aiSkip('Giriş yapmadığın için Gri puanlaması yapılamadı.'); }
+      }catch(e){ aiSkip('Gri puanlaması başlatılamadı.'); }
+    }
+
+    /* ---------- Gri auto-grading (Email + Academic Discussion) ---------- */
+    const AI_TASKS=[
+      {k:'email', tt:'toefl-email', card:'brEmail', st:'stEmail', box:'aiEmailBox', text:()=>A.email,
+       prompt:()=>{ const E=T.writing.email; return 'WRITE AN EMAIL. '+E.situation+' '+(E.task||'')+' '+(E.bullets||[]).map((b,i)=>(i+1)+') '+b).join(' ')+' To: '+(E.to||'')+' Subject: '+(E.subject||''); }},
+      {k:'discussion', tt:'toefl-academic-discussion', card:'brDisc', st:'stDisc', box:'aiDiscBox', text:()=>A.disc,
+       prompt:()=>{ const D=T.writing.discussion; return 'WRITE FOR AN ACADEMIC DISCUSSION. '+(D.intro||'')+' Professor: '+(D.professor||'')+' '+(D.posts||[]).map(p=>p.name+': '+p.text).join(' '); }}
+    ];
+    function aiCard(t, val, st){ const c=document.getElementById(t.card), s=document.getElementById(t.st); if(c) c.textContent=val; if(s) s.textContent=st||''; }
+    function aiBox(t, cls, html){ const b=document.getElementById(t.box); if(b) b.innerHTML='<div class="ai-box'+(cls?' '+cls:'')+'">'+html+'</div>'; }
+    function aiSkip(msg){ AI_TASKS.forEach(t=>{ aiCard(t,'—','puanlanmadı'); aiBox(t,'err','<p>'+esc(msg)+'</p>'); }); const n=document.getElementById('aiNote'); if(n) n.textContent=msg+' Yazdıkların aşağıda örnek cevaplarla birlikte duruyor.'; }
+    function aiRender(t, data){
+      const ev=data.evaluation||{}, sc=(typeof data.total_score!=='undefined')?data.total_score:(ev.scores&&ev.scores.overall);
+      const max=data.total_max||5;
+      let h='<div class="sc">Gri puanı: '+esc(sc)+' / '+esc(max)+'</div>';
+      if(ev.comments&&ev.comments.overall) h+='<p>'+esc(ev.comments.overall)+'</p>';
+      if(ev.overallComment) h+='<div class="sec">Genel</div><p>'+esc(ev.overallComment)+'</p>';
+      if(ev.improvementAdvice) h+='<div class="sec">Öncelik</div><p>'+esc(ev.improvementAdvice)+'</p>';
+      if(ev.specificMistakes&&ev.specificMistakes.length){ h+='<div class="sec">Düzeltmeler ve güçlendirmeler</div>'; ev.specificMistakes.forEach(m=>{ h+='<div class="mis"><span class="o" lang="en">'+esc(m.original)+'</span> &rarr; <span class="c" lang="en">'+esc(m.correction)+'</span><div>'+esc(m.explanation)+'</div></div>'; }); }
+      aiBox(t,'',h); aiCard(t, sc+'/'+max, 'ETS holistik ölçeği');
+      return {score:sc, max:max, evaluation:ev};
+    }
+    async function gradeOne(t, token){
+      const text=(t.text()||'').trim(), wc=words(text);
+      if(!text){ aiCard(t,'0/5','boş bırakıldı'); aiBox(t,'err','<p>Bu görev boş bırakıldı; ETS ölçeğinde 0 puan.</p>'); return {score:0,max:5,skipped:'empty'}; }
+      if(wc<15){ aiCard(t,'—','çok kısa'); aiBox(t,'err','<p>Yazı '+wc+' kelime; Gri puanlaması için en az 15 kelime gerekir. ETS ölçeğinde bu uzunluk 0-1 bandına düşer.</p>'); return {score:null,max:5,skipped:'short',words:wc}; }
+      aiCard(t,'…','Gri okuyor'); aiBox(t,'wait','<p>Gri yazını okuyor, birkaç saniye sürebilir.</p>');
+      const resp=await fetch('https://vazbvbqgvtlaqkytfsbi.supabase.co/functions/v1/gri-evaluate-writing',{method:'POST',headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({text_type_id:t.tt,level:null,prompt_id:null,prompt_snapshot:t.prompt(),text:text,word_count:wc})});
+      let data={}; try{ data=await resp.json(); }catch(e){}
+      if(resp.status===402||data.code==='quota_exhausted'){ aiCard(t,'—','günlük hak doldu'); aiBox(t,'err','<p>Günlük yazı değerlendirme hakkın doldu; yazın kaydedildi, yarın <a href="yazi-pratigi?exam=toefl">Yazı Pratiği</a>nde Gri\'ye değerlendirtebilirsin. '+esc(data.error||'')+'</p>'); return {score:null,max:5,skipped:'quota'}; }
+      if(resp.status===429||data.code==='premium_monthly_cap'){ aiCard(t,'—','aylık tavan'); aiBox(t,'err','<p>'+esc(data.error||'Aylık değerlendirme tavanı doldu.')+'</p>'); return {score:null,max:5,skipped:'cap'}; }
+      if(!resp.ok){ throw new Error(data.error||('HTTP '+resp.status)); }
+      return aiRender(t, data);
+    }
+    async function gradeWriting(session, attemptId, payload){
+      const token=session.access_token; const out={};
+      const results=await Promise.all(AI_TASKS.map(async t=>{ try{ out[t.k]=await gradeOne(t, token); }catch(e){ aiCard(t,'—','hata'); aiBox(t,'err','<p>Değerlendirme hatası: '+esc(e.message||'bilinmeyen')+'</p>'); out[t.k]={score:null,max:5,error:String(e.message||e)}; } }));
+      if(attemptId){
+        try{ await sb.from('toefl_deneme_attempts').update({answers:Object.assign({},payload,{ai:{email:out.email,discussion:out.discussion,graded_at:new Date().toISOString()}})}).eq('id',attemptId); }catch(e){}
+      }
     }
 
     /* ---------- review ---------- */
@@ -551,9 +605,9 @@
       });
       const E=T.writing.email, D=T.writing.discussion;
       h+='<h2 class="tf-rev-sec" lang="en">Writing · Write an Email</h2><div class="tf-rev-q"><p style="margin:0 0 .6rem;color:var(--tf-muted)" lang="en">'+esc(E.situation)+'</p><p class="tf-rev-sub" style="margin-top:0">Senin e-postan ('+words(A.email)+' kelime)</p><div class="mine" lang="en">'+(A.email.trim()?esc(A.email):'(boş bırakıldı)')+'</div>'
-        +'<p class="tf-rev-sub">Örnek cevap</p><div class="mine" lang="en">'+esc(E.sample||'')+'</div><div class="tf-expl">Kendi e-postanı şu üç soruyla kontrol et: Üç maddenin hepsine değindin mi ('+esc((E.bullets||[]).length)+' madde)? Hitap ve kapanış cümlen var mı, üslubun kibar mı? İstediğin çözümü açık ve tek cümlede söyledin mi?</div></div>';
+        +'<p class="tf-rev-sub">Örnek cevap</p><div class="mine" lang="en">'+esc(E.sample||'')+'</div><div id="aiEmailBox"></div><div class="tf-expl">Kendi e-postanı şu üç soruyla kontrol et: Üç maddenin hepsine değindin mi ('+esc((E.bullets||[]).length)+' madde)? Hitap ve kapanış cümlen var mı, üslubun kibar mı? İstediğin çözümü açık ve tek cümlede söyledin mi?</div></div>';
       h+='<h2 class="tf-rev-sec" lang="en">Writing · Academic Discussion</h2><div class="tf-rev-q"><p style="margin:0 0 .6rem;color:var(--tf-muted)" lang="en">'+esc(D.professor)+'</p><p class="tf-rev-sub" style="margin-top:0">Senin yazın ('+words(A.disc)+' kelime)</p><div class="mine" lang="en">'+(A.disc.trim()?esc(A.disc):'(boş bırakıldı)')+'</div>'
-        +'<p class="tf-rev-sub">Örnek cevap</p><div class="mine" lang="en">'+esc(D.sample||'')+'</div><div class="tf-expl">Kendi yazını şu üç soruyla kontrol et: Görüşünü ilk cümlede net söyledin mi? En az bir gerekçeyi örnekle geliştirdin mi? Diğer öğrencilerden birine değinip tartışmaya yeni bir şey ekledin mi (en az 100 kelime)?</div></div>';
+        +'<p class="tf-rev-sub">Örnek cevap</p><div class="mine" lang="en">'+esc(D.sample||'')+'</div><div id="aiDiscBox"></div><div class="tf-expl">Kendi yazını şu üç soruyla kontrol et: Görüşünü ilk cümlede net söyledin mi? En az bir gerekçeyi örnekle geliştirdin mi? Diğer öğrencilerden birine değinip tartışmaya yeni bir şey ekledin mi (en az 100 kelime)?</div></div>';
       h+='<h2 class="tf-rev-sec" lang="en">Speaking</h2><div class="tf-rev-q"><p class="tf-rev-sub" style="margin-top:0" lang="en">Listen and Repeat</p>'+T.speaking.repeat.sentences.map((s,i)=>'<p style="margin:.25rem 0" lang="en"><b>'+(i+1)+'.</b> '+esc(s)+'</p>').join('')
         +'<p class="tf-rev-sub" lang="en">Take an Interview</p>'+T.speaking.interview.questions.map((s,i)=>'<p style="margin:.25rem 0" lang="en"><b>'+(i+1)+'.</b> '+esc(s)+'</p>').join('')
         +'<div class="tf-expl">Tekrar görevinde her kelimeyi eksiksiz ve aynı sırayla söyleyebildin mi? Görüşmede her soruya 45 saniyeyi dolduracak kadar konuşup bir gerekçe ve bir örnek verdin mi? Kayıtlarını dinleyip bu iki soruya göre kendini değerlendir.</div></div>';

@@ -3196,7 +3196,7 @@
           html += block('TOEFL Deneme', (d.toefl||[]).map(function(a){
             return '<details class="se-row" data-kind="toefl" data-slug="'+esc(a.slug)+'"><summary><span class="se-name">'+esc((function(s){ var m; if((m=/^toefl-ibt-(\w+)$/.exec(s))) return 'iBT Deneme '+m[1].toUpperCase(); if((m=/^toefl-ctw-(\w+)$/.exec(s))) return 'Complete the Words Set '+m[1]; if((m=/^toefl-bas-(\w+)$/.exec(s))) return 'Build a Sentence Set '+m[1]; if((m=/^toefl-lis-(\w+)$/.exec(s))) return 'Listening Practice Test '+m[1].toUpperCase(); return s.replace('toefl-','Deneme '); })(String(a.slug||'')))+'</span>'
               + '<span class="se-score">'+a.total+'/'+a.max+' · %'+a.pct+'</span><span class="se-date">'+dt(a.date)+'</span></summary>'
-              + (/^toefl-ibt-/.test(a.slug||'') ? '<div class="se-sub">2026 formatı · Reading, Listening ve Build a Sentence puanlanır</div>' : /^toefl-(ctw|bas|lis)-/.test(a.slug||'') ? '<div class="se-sub">Pratik seti · '+(/^toefl-ctw-/.test(a.slug)?'harf tamamlama, 10 paragraf':/^toefl-lis-/.test(a.slug)?'kayıtlı sesli dinleme, 2 modül, 34 soru':'cümle kurma, 40 madde')+'</div>' : '<div class="se-sub">Grammar '+a.grammar+'/18 · Spelling '+a.spelling+'/9 · Reading '+a.reading+'/25</div>')
+              + (/^toefl-ibt-/.test(a.slug||'') ? '<div class="se-sub">2026 formatı · Reading, Listening, Build a Sentence + Gri yazma puanı (Email, Discussion)</div>' : /^toefl-(ctw|bas|lis)-/.test(a.slug||'') ? '<div class="se-sub">Pratik seti · '+(/^toefl-ctw-/.test(a.slug)?'harf tamamlama, 10 paragraf':/^toefl-lis-/.test(a.slug)?'kayıtlı sesli dinleme, 2 modül, 34 soru':'cümle kurma, 40 madde')+'</div>' : '<div class="se-sub">Grammar '+a.grammar+'/18 · Spelling '+a.spelling+'/9 · Reading '+a.reading+'/25</div>')
               + '<div class="se-detail"><p class="sd-tab-loading">Doğru/yanlış dökümü için aç…</p></div></details>';
           }));
           html += block('SAT Deneme', (d.sat||[]).map(function(a){
@@ -3300,9 +3300,11 @@
                     var bsc = bd.scores||{}, bf = function(x){ return (x&&x.length===2)?(x[0]+'/'+x[1]):'—'; };
                     var bwc = function(t){ t=String(t||'').trim(); return t?t.split(/\s+/).length:0; };
                     var bwr = function(title,t){ return '<div class="se-sec-head" lang="en">'+title+' · '+bwc(t)+' kelime</div><div class="se-passage" lang="en" style="white-space:pre-wrap">'+(String(t||'').trim()?esc(t):'<span class="muted">boş bırakılmış</span>')+'</div>'; };
-                    box.innerHTML = '<div class="se-sub">Reading '+bf(bsc.reading)+' · Listening '+bf(bsc.listening)+' · Build a Sentence '+bf(bsc.build)+'</div>'
-                      + bwr('Write an Email', bd.email) + bwr('Academic Discussion', bd.discussion)
-                      + '<p class="sd-tab-loading">Yazma ve konuşma görevleri otomatik puanlanmaz; öğrencinin metinleri yukarıdadır.</p>';
+                    var bai = bd.ai||{}, baf = function(x){ if(!x) return '—'; if(x.score===null||typeof x.score==='undefined') return (x.skipped==='quota'?'kota doldu':x.skipped==='short'?'çok kısa':x.error?'hata':'—'); return x.score+'/'+(x.max||5); };
+                    var bag = function(x){ var ev=x&&x.evaluation; if(!ev) return ''; var h=''; if(ev.comments&&ev.comments.overall) h+='<div class="se-exp">'+esc(ev.comments.overall)+'</div>'; if(ev.improvementAdvice) h+='<div class="se-exp"><b>Öncelik:</b> '+esc(ev.improvementAdvice)+'</div>'; return h; };
+                    box.innerHTML = '<div class="se-sub">Reading '+bf(bsc.reading)+' · Listening '+bf(bsc.listening)+' · Build a Sentence '+bf(bsc.build)+(bd.ai?' · Gri Email '+baf(bai.email)+' · Gri Discussion '+baf(bai.discussion)+' (ETS 0-5)':'')+'</div>'
+                      + bwr('Write an Email', bd.email) + bag(bai.email) + bwr('Academic Discussion', bd.discussion) + bag(bai.discussion)
+                      + '<p class="sd-tab-loading">'+(bd.ai?'Email ve Academic Discussion puanları Gri (gpt-4o, ETS holistik ölçeği) tarafından verildi; konuşma görevleri otomatik puanlanmaz.':'Bu denemede Gri yazma puanı yok (giriş yapılmamış ya da eski kayıt); konuşma görevleri otomatik puanlanmaz.')+'</p>';
                     return;
                   }
                   var dr = await sb.rpc('teacher_toefl_deneme_detail', { p_class_id: classId, p_user_id: studentId, p_slug: det.dataset.slug });

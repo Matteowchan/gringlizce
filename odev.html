@@ -126,6 +126,14 @@
   .ge-opts-abc .ge-opt{min-width:3.2rem;text-align:center;font-weight:700}
   .ge-lpart{border-left:4px solid var(--teal,#2C5856)}
   .ge-lpart .ge-audio{margin-top:.6rem}
+  .ge-tts{display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;margin-top:.7rem}
+  .ge-ttsbtn{font-family:var(--font-ui);font-size:.92rem;font-weight:700;padding:.6rem 1.25rem;border:none;border-radius:24px;background:#2E6E6A;color:#fff;cursor:pointer;min-height:44px}
+  .ge-ttsbtn.on{background:#a5402c}
+  .ge-ttsbtn .n{font-weight:500;opacity:.85}
+  .ge-ttsalt{font-family:var(--font-ui);font-size:.8rem;background:none;border:none;color:var(--text-soft);text-decoration:underline;cursor:pointer;padding:.4rem .2rem;min-height:44px}
+  .ge-ttsscript{margin-top:.8rem;padding:.85rem 1rem;border:1px dashed var(--line);border-radius:10px;font-size:.98rem;line-height:1.65}
+  .ge-ttsscript p{margin:0 0 .55rem}
+  .ge-ttsscript p:last-child{margin-bottom:0}
   .ge-opt{font-family:var(--font-ui);font-size:.88rem;font-weight:500;padding:.5rem 1.1rem;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--text);cursor:pointer;transition:border-color .12s,background .12s;-webkit-user-select:text;user-select:text}
   .ge-opt:hover{border-color:#2E6E6A}
   .ge-opt.correct{border-color:#2E6E6A;background:var(--teal-soft);color:#2E6E6A;font-weight:700}
@@ -628,6 +636,14 @@ function renderTasks(tasks){
       if(task.instr)html+='<p class="ge-inst">'+esc(task.instr)+'</p>';
       if(task.audio)html+='<audio class="ge-audio" controls preload="none" src="'+esc(task.audio)+'"></audio>';
       html+='</div>';
+    }else if(task.type==='tts'){
+      /* Seslendirme (tarayıcı TTS): kayıtlı ses yok, metin satır satır okunur. Skorsuz. */
+      html+='<div class="ge-card ge-lpart"><h2>'+esc(task.title||'Listening')+'</h2>';
+      if(task.instr)html+='<p class="ge-inst">'+esc(task.instr)+'</p>';
+      html+='<div class="ge-tts"><button type="button" class="ge-ttsbtn" data-tts="'+t+'"><span class="lab">Kaydı dinle</span> <span class="n"></span></button>';
+      html+='<button type="button" class="ge-ttsalt" data-ttsalt="'+t+'">Ses çalmıyor mu? Metni göster</button></div>';
+      html+='<div class="ge-ttsscript" id="tts-'+t+'" lang="en" hidden></div>';
+      html+='</div>';
     }else if(task.type==='text'){
       html+='<div class="ge-card"><h2>'+esc(task.title||'Text')+'</h2>';
       if(task.instr)html+='<p class="ge-inst">'+esc(task.instr)+'</p>';
@@ -829,12 +845,77 @@ function writingInput(key,save){
   }
 }
 
+/* ---------- tarayıcı seslendirmesi (tts görev tipi) ---------- */
+var GeTts=(function(){
+  var OK=('speechSynthesis' in window)&&(typeof SpeechSynthesisUtterance!=='undefined');
+  var tok=0,curBtn=null,plays={};
+  function pick(accent){
+    var all=[];try{all=speechSynthesis.getVoices()||[];}catch(e){}
+    var en=[],i;for(i=0;i<all.length;i++)if(/^en[-_]/i.test(all[i].lang))en.push(all[i]);
+    if(!en.length)return {f:null,m:null,f2:null,m2:null,pf:1.15,pm:0.8,pf2:1.4,pm2:0.6};
+    var re=accent==='gb'?/en[-_]GB/i:/en[-_]US/i,first=[],rest=[];
+    for(i=0;i<en.length;i++)(re.test(en[i].lang)?first:rest).push(en[i]);
+    var pool=first.concat(rest);
+    function isF(v){return /female|zira|samantha|jenny|aria|susan|karen|moira|tessa|victoria|michelle|sonia|libby|hazel|catherine|allison|ava|emma|joanna|salli|kate|serena|martha|maisie|google us english/i.test(v.name);}
+    function isM(v){return /male|david|mark|guy|daniel|alex|fred|george|ryan|tom|thomas|oliver|arthur|james|christopher|eric|brian|andrew|matthew|joey/i.test(v.name.replace(/female/ig,''));}
+    var f=null,m=null;
+    for(i=0;i<pool.length&&!f;i++)if(isF(pool[i]))f=pool[i];
+    for(i=0;i<pool.length&&!m;i++)if(isM(pool[i])&&pool[i]!==f)m=pool[i];
+    if(!f){for(i=0;i<pool.length&&!f;i++)if(pool[i]!==m)f=pool[i];if(!f)f=pool[0];}
+    if(!m){for(i=0;i<pool.length&&!m;i++)if(pool[i]!==f)m=pool[i];if(!m)m=f;}
+    /* ikinci kadın/erkek ses: üç-beş konuşmacılı kayıtlarda ayırt edilsin; yoksa aynı ses farklı perdeyle */
+    var f2=null,m2=null;
+    for(i=0;i<pool.length&&!f2;i++)if(isF(pool[i])&&pool[i]!==f&&pool[i]!==m)f2=pool[i];
+    for(i=0;i<pool.length&&!m2;i++)if(isM(pool[i])&&pool[i]!==m&&pool[i]!==f&&pool[i]!==f2)m2=pool[i];
+    var one=(m===f),pf=one?1.25:1,pm=one?0.7:1;
+    return {f:f,m:m,f2:f2||f,m2:m2||m,pf:pf,pm:pm,pf2:f2?1:pf*1.22,pm2:m2?1:pm*0.8};
+  }
+  function sents(t){var a=String(t).match(/[^.!?]+[.!?]+["')\]]*\s*|[^.!?]+$/g)||[String(t)],o=[];for(var i=0;i<a.length;i++){var x=a[i].replace(/^\s+|\s+$/g,'');if(x)o.push(x);}return o;}
+  function setBtn(b,on){
+    if(!b)return;
+    b.className=on?'ge-ttsbtn on':'ge-ttsbtn';
+    var lab=b.querySelector('.lab'),n=b.querySelector('.n'),c=plays[b.getAttribute('data-tts')]||0;
+    if(lab)lab.textContent=on?'Durdur':'Kaydı dinle';
+    if(n)n.textContent=c?('· '+c+'. dinleme'):'';
+  }
+  function stop(){tok++;try{if(OK)speechSynthesis.cancel();}catch(e){}if(curBtn){setBtn(curBtn,false);curBtn=null;}}
+  function show(ti){
+    var el=document.getElementById('tts-'+ti),task=TASKS[ti];if(!el||!task)return;
+    var h='',prev=null,L=task.lines||[];
+    for(var i=0;i<L.length;i++){h+='<p>'+(L[i].s&&L[i].s!==prev?'<b>'+esc(L[i].s)+':</b> ':'')+esc(L[i].t)+'</p>';prev=L[i].s;}
+    el.innerHTML=h;el.hidden=false;
+  }
+  function toggle(ti,btn){
+    if(curBtn===btn){stop();return;}
+    stop();
+    var task=TASKS[ti];if(!task)return;
+    plays[ti]=(plays[ti]||0)+1;
+    if(!OK){setBtn(btn,false);show(ti);return;}
+    var V=pick(task.accent),q=[],L=task.lines||[],i,j;
+    for(i=0;i<L.length;i++){var ss=sents(L[i].t);for(j=0;j<ss.length;j++)q.push({t:ss[j],g:/^(f|m|f2|m2)$/.test(L[i].g)?L[i].g:'f'});}
+    var my=++tok,k=0;curBtn=btn;setBtn(btn,true);
+    (function next(){
+      if(my!==tok)return;
+      if(k>=q.length){if(curBtn===btn){setBtn(btn,false);curBtn=null;}return;}
+      var it=q[k++],u=new SpeechSynthesisUtterance(it.t),v=V[it.g];
+      if(v)u.voice=v;
+      u.lang=(v&&v.lang)||(task.accent==='gb'?'en-GB':'en-US');u.rate=0.95;u.pitch=V['p'+it.g]||1;
+      u.onend=next;u.onerror=next;
+      try{speechSynthesis.speak(u);}catch(e){next();}
+    })();
+  }
+  if(OK){try{speechSynthesis.getVoices();}catch(e){}window.addEventListener('pagehide',stop);}
+  return {toggle:toggle,show:show,stop:stop,ok:OK};
+})();
+
 function wireTasks(){
   var host=document.getElementById('odSecs');
   host.addEventListener('click',function(ev){
     var b=ev.target;
     while(b&&b!==host&&b.tagName!=='BUTTON')b=b.parentNode;
     if(!b||b===host)return;
+    if(b.hasAttribute('data-tts')){GeTts.toggle(parseInt(b.getAttribute('data-tts'),10),b);return;}
+    if(b.hasAttribute('data-ttsalt')){GeTts.show(parseInt(b.getAttribute('data-ttsalt'),10));return;}
     var key=b.getAttribute('data-key');
     if(!key)return;
     if(b.className.indexOf('ge-opt')>-1){
@@ -885,7 +966,7 @@ function restoreState(){
 /* ---------- completion ---------- */
 function taskDone(ti){
   var task=TASKS[ti];
-  if(task&&(task.type==='audio'||task.type==='text'||task.type==='video'))return true;
+  if(task&&(task.type==='audio'||task.type==='text'||task.type==='video'||task.type==='tts'))return true;
   var a=ST.a[taskKey(ti)];
   if(!a)return false;
   if(task.type==='mcq')return true;

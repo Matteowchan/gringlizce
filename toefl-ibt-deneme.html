@@ -129,7 +129,7 @@
   <script src="assets/gri-premium.js?v=8" defer></script>
   <script src="assets/gri-sozluk.js?v=9" defer></script>
   <script src="assets/gri-ui-en.js?v=3" defer></script>
-  <script src="assets/gri-build-sentence.js?v=1" defer></script>
+  <script src="assets/gri-build-sentence.js?v=2" defer></script>
 </head>
 <body data-cat="toefl">
   <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-WN2KGM8J" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
@@ -199,7 +199,7 @@
     import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.0';
     const sb = createClient(window.SUPABASE_URL || 'https://vazbvbqgvtlaqkytfsbi.supabase.co', window.SUPABASE_KEY || 'sb_publishable_F5K-wIVQHXlD4e4GYnySNw_Xm4teO9g');
     const params = new URLSearchParams(location.search);
-    const TID = (function(){ const t=(params.get('test')||'a').toLowerCase(); return ['a','b','c'].indexOf(t)>-1?t:'a'; })();
+    const TID = (function(){ const t=(params.get('test')||'a').toLowerCase(); return ['a','b','c','d','e','f','g','h','i','j'].indexOf(t)>-1?t:'a'; })();
     const FREE_ID = 'a';
     const LSK = 'gri-toefl-ibt-'+TID;
     const STEPS = [
@@ -288,7 +288,7 @@
       let i=0;
       return String(text).split(/(\{[^}]*\})/).map(part=>{
         const m=/^\{([^}]*)\}$/.exec(part); if(!m) return esc(part);
-        const n=m[1].length, key=k+'-'+(i++), v=A.ct[key]||'';
+        const n=m[1].split('|')[0].length, key=k+'-'+(i++), v=A.ct[key]||'';
         return '<input type="text" data-ct="'+key+'" maxlength="'+n+'" size="'+n+'" style="width:'+(n*0.75+0.1).toFixed(2)+'em" placeholder="'+'_'.repeat(n)+'" value="'+esc(v)+'" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="'+n+' eksik harf">';
       }).join('');
     }
@@ -443,11 +443,11 @@
     function loadSaved(){ try{ const s=JSON.parse(localStorage.getItem(LSK)||'null'); if(s&&s.A&&(Date.now()-(s.ts||0))<36*3600*1000) return s; }catch(e){} return null; }
 
     /* ---------- scoring ---------- */
-    function ctItems(mi){ const out=[]; let i=0; String(T.reading[mi].ctest.text).replace(/([A-Za-z']*)\{([^}]*)\}/g,function(_,pre,miss){ out.push({key:'r'+(mi+1)+'-'+(i++), pre:pre, miss:miss}); return _; }); return out; }
+    function ctItems(mi){ const out=[]; let i=0; String(T.reading[mi].ctest.text).replace(/([A-Za-z']*)\{([^}]*)\}/g,function(_,pre,miss){ out.push({key:'r'+(mi+1)+'-'+(i++), pre:pre, miss:miss.split('|')[0], alts:miss.toLowerCase().split('|')}); return _; }); return out; }
     function buildOk(b){ return window.GriBuild.correct(b, A.build[b.n]); }
     function score(){
       const r=[0,0], l=[0,0], w=[0,0];
-      T.reading.forEach((M,mi)=>{ ctItems(mi).forEach(c=>{ r[1]++; if((A.ct[c.key]||'').trim().toLowerCase()===c.miss.toLowerCase()) r[0]++; }); M.sets.forEach(s=>s.questions.forEach(q=>{ r[1]++; if(A.mcq['r'+(mi+1)+'-'+q.n]===q.c) r[0]++; })); });
+      T.reading.forEach((M,mi)=>{ ctItems(mi).forEach(c=>{ r[1]++; if(c.alts.indexOf((A.ct[c.key]||'').trim().toLowerCase())>-1) r[0]++; }); M.sets.forEach(s=>s.questions.forEach(q=>{ r[1]++; if(A.mcq['r'+(mi+1)+'-'+q.n]===q.c) r[0]++; })); });
       T.listening.forEach((M,mi)=>{ M.responses.forEach(q=>{ l[1]++; if(A.mcq['l'+(mi+1)+'-'+q.n]===q.c) l[0]++; }); M.sets.forEach(s=>s.questions.forEach(q=>{ l[1]++; if(A.mcq['l'+(mi+1)+'-'+q.n]===q.c) l[0]++; })); });
       T.writing.build.forEach(b=>{ w[1]++; if(buildOk(b)) w[0]++; });
       const total=r[0]+l[0]+w[0], max=r[1]+l[1]+w[1];
@@ -491,7 +491,7 @@
         const k='r'+(mi+1);
         h+='<h2 class="tf-rev-sec" lang="en">Reading · Module '+(mi+1)+'</h2><p class="tf-rev-sub">Harf tamamlama</p>';
         const items=ctItems(mi); let i=0;
-        const para=String(M.ctest.text).split(/(\{[^}]*\})/).map(part=>{ const m=/^\{([^}]*)\}$/.exec(part); if(!m) return esc(part); const it=items[i++], v=(A.ct[it.key]||'').trim(); if(v.toLowerCase()===it.miss.toLowerCase()) return '<span class="ct-ok">'+esc(it.miss)+'</span>'; return (v?'<span class="ct-no">'+esc(v)+'</span> ':'')+'<span class="ct-fix">['+esc(it.miss)+']</span>'; }).join('');
+        const para=String(M.ctest.text).split(/(\{[^}]*\})/).map(part=>{ const m=/^\{([^}]*)\}$/.exec(part); if(!m) return esc(part); const it=items[i++], v=(A.ct[it.key]||'').trim(); if(it.alts.indexOf(v.toLowerCase())>-1) return '<span class="ct-ok">'+esc(v)+'</span>'; return (v?'<span class="ct-no">'+esc(v)+'</span> ':'')+'<span class="ct-fix">['+esc(it.miss)+']</span>'; }).join('');
         h+='<div class="passage ctest" lang="en" style="line-height:1.9;text-align:left">'+para+'</div>';
         M.sets.forEach(s=>{ h+=(s.kind==='passage'?passageHtml(s):mailHtml(s)).replace('class="passage"','class="passage" style="text-align:left"').replace('class="mail"','class="mail" style="text-align:left"'); s.questions.forEach(q=>h+=revQ(k+'-'+q.n,q)); });
       });

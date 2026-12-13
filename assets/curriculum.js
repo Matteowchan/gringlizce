@@ -113,7 +113,7 @@ var EXAMS=[
     {name:"Gramer Doğruluğu",desc:"Yedi hata türü, 113 alıştırma",state:"live",lessons:[
       {name:"Yedi hata türü, 113 alıştırma",s:"todo",href:"ielts-gramer"}]}]}]},
  {id:"toefl",name:"TOEFL",mark:"T",desc:"iBT 2026 . adaptive, dört beceri",pct:0,
-  tools:[{ic:"yazi",label:"Ogren",desc:"2026 formatı: Reading, Listening, Speaking (Listen and Repeat, Take an Interview) ve Writing (Email, Academic Discussion). Strateji + puanlı alıştırmalar.",href:"toefl-ogren"},{ic:"deneme",label:"Deneme",desc:"2026 formatında 3 tam iBT denemesi (Reading, Listening, Writing, Speaking) ve 5 Grammar, Spelling, Reading denemesi. Zamanlı, puanlı, Türkçe çözümlü.",href:"toefl-denemeler"}],
+  tools:[{ic:"yazi",label:"Ogren",desc:"2026 formatı: Reading, Listening, Speaking (Listen and Repeat, Take an Interview) ve Writing (Email, Academic Discussion). Strateji + puanlı alıştırmalar.",href:"toefl-ogren"},{ic:"deneme",label:"Deneme",desc:"2026 formatında 10 tam iBT denemesi (Reading, Listening, Writing, Speaking) ve 5 Grammar, Spelling, Reading denemesi. Zamanlı, puanlı, Türkçe çözümlü.",href:"toefl-denemeler"}],
   sections:[{label:"Ogren . 2026 Format",units:[
     {name:"Genel . 2026 Yapisi",desc:"Adaptive format, dört bölüm",state:"live",lessons:[
       {name:"2026 Yeni Format",s:"todo",href:"toefl-ogren#yapi"}]},
@@ -143,9 +143,9 @@ var EXAMS=[
   ]},
   {label:"Alistir . Pratik",units:[
     {name:"Complete the Words Setleri",desc:"Akademik paragraflarda harf tamamlama - set başına 10 paragraf, 200 boşluk",state:"live",lessons:[
-      {name:"Orta, orta-üstü ve ileri setler",s:"todo",href:"toefl-complete-the-words"}]},
+      {name:"7 set: orta, orta-üstü ve ileri",s:"todo",href:"toefl-complete-the-words"}]},
     {name:"Build a Sentence Setleri",desc:"Sürükle-bırak cümle kurma - set başına 40 madde, Türkçe açıklamalı",state:"live",lessons:[
-      {name:"Standart ve zor setler",s:"todo",href:"toefl-build-a-sentence"}]},
+      {name:"5 set: standart, orta-zor ve zor",s:"todo",href:"toefl-build-a-sentence"}]},
     {name:"Spelling ve Kelime Yazımı",desc:"Akademik kelime yazımı, word form, Complete the Words - 40 puanlı madde",state:"live",lessons:[
       {name:"Dört yazım drilli, 40 madde",s:"todo",href:"toefl-spelling"}]},
     {name:"Gramer Drill",desc:"Altı konu, 30 çoktan seçmeli, Türkçe açıklamalı",state:"live",lessons:[

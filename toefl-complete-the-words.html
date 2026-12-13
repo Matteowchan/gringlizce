@@ -168,7 +168,11 @@
     const SETS = [
       {n:1, level:'Orta',      free:true,  desc:'Gelgitler, ahtapotlar, İpek Yolu, depremler, insan kalbi ve çöller gibi konularda on paragraf. Başlangıç için en uygun set; kelimelerin çoğu B1-B2 düzeyinde.'},
       {n:2, level:'Orta-üstü', free:false, desc:'Fotosentez, Sanayi Devrimi, antibiyotik direnci, kara delikler, enflasyon ve aşılar gibi konularda on paragraf. Kelimelerin çoğu B2 düzeyinde.'},
-      {n:3, level:'İleri',     free:false, desc:'Doğrulama yanlılığı, hakem değerlendirmesi, istilacı türler, arz ve talep, Rönesans gibi konularda on akademik paragraf. Kelimeler daha uzun ve daha soyut.'}
+      {n:3, level:'İleri',     free:false, desc:'Doğrulama yanlılığı, hakem değerlendirmesi, istilacı türler, arz ve talep, Rönesans gibi konularda on akademik paragraf. Kelimeler daha uzun ve daha soyut.'},
+      {n:4, level:'Orta',      free:false, desc:'Gökkuşağı, deniz kaplumbağaları, Çin Seddi, gayzerler, koku duyusu, çikolata ve gökdelenler gibi konularda on paragraf. Kelimelerin çoğu B1-B2 düzeyinde.'},
+      {n:5, level:'Orta-üstü', free:false, desc:'Roma yolları, okyanus akıntıları, bağışıklık sistemi, merkez bankaları, bilimsel yöntem ve kuyruklu yıldızlar gibi konularda on paragraf. Kelimelerin çoğu B2 düzeyinde.'},
+      {n:6, level:'İleri',     free:false, desc:'Bilişsel çelişki, karşılaştırmalı üstünlük, dil aileleri, epigenetik, ötegezegenler ve Aydınlanma gibi konularda on akademik paragraf.'},
+      {n:7, level:'İleri',     free:false, desc:'Oyun kuramı, çalışma belleği, okyanus asitlenmesi, karanlık madde, davranışsal iktisat ve kriptografi gibi konularda on paragraf. Sitedeki en zor set.'}
     ];
     const params = new URLSearchParams(location.search);
     const SN = parseInt(params.get('set')||'0',10);
@@ -210,8 +214,8 @@
     }
 
     /* ---------- set ---------- */
-    function items(pi){ const out=[]; let i=0; String(T.paragraphs[pi].text).replace(/([A-Za-z]*)\{([^}]*)\}/g,function(_,pre,miss){ out.push({key:pi+'-'+(i++), pre:pre, miss:miss}); return _; }); return out; }
-    function isOk(it){ return (S.ct[it.key]||'').trim().toLowerCase()===it.miss.toLowerCase(); }
+    function items(pi){ const out=[]; let i=0; String(T.paragraphs[pi].text).replace(/([A-Za-z]*)\{([^}]*)\}/g,function(_,pre,miss){ out.push({key:pi+'-'+(i++), pre:pre, miss:miss.split('|')[0], alts:miss.toLowerCase().split('|')}); return _; }); return out; }
+    function isOk(it){ return it.alts.indexOf((S.ct[it.key]||'').trim().toLowerCase())>-1; }
     function pScore(pi){ return items(pi).filter(isOk).length; }
     function total(){ let t=0; T.paragraphs.forEach((p,pi)=>{ if(S.checked[pi]) t+=pScore(pi); }); return t; }
     function save(){ if(finished) return; S.secs=secs; try{ localStorage.setItem(LSK, JSON.stringify(S)); }catch(e){} }
@@ -225,7 +229,7 @@
       const body=String(P.text).split(/(\{[^}]*\})/).map(part=>{
         const m=/^\{([^}]*)\}$/.exec(part); if(!m) return esc(part);
         const it=its[i++], n=it.miss.length, v=S.ct[it.key]||'';
-        if(done){ if(isOk(it)) return '<span class="ct-ok">'+esc(it.miss)+'</span>'; return (v.trim()?'<span class="ct-no">'+esc(v.trim())+'</span> ':'')+'<span class="ct-fix">'+esc(it.miss)+'</span>'; }
+        if(done){ if(isOk(it)) return '<span class="ct-ok">'+esc(v.trim())+'</span>'; return (v.trim()?'<span class="ct-no">'+esc(v.trim())+'</span> ':'')+'<span class="ct-fix">'+esc(it.miss)+'</span>'; }
         return '<input type="text" data-ct="'+it.key+'" maxlength="'+n+'" size="'+n+'" style="width:'+(n*0.75+0.1).toFixed(2)+'em" placeholder="'+'_'.repeat(n)+'" value="'+esc(v)+'" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="'+n+' eksik harf">';
       }).join('');
       let h='<div class="sb-card"><span class="eyebrow" lang="en">Paragraph '+(cur+1)+' / '+T.paragraphs.length+'</span><h2 lang="en">'+(done?esc(P.title):'Fill in the missing letters')+'</h2>'

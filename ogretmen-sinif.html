@@ -3135,9 +3135,9 @@
           var html = '';
           // TOEFL (detay genisletilebilir)
           html += block('TOEFL Deneme', (d.toefl||[]).map(function(a){
-            return '<details class="se-row" data-kind="toefl" data-slug="'+esc(a.slug)+'"><summary><span class="se-name">'+esc((function(s){ var m; if((m=/^toefl-ibt-(\w+)$/.exec(s))) return 'iBT Deneme '+m[1].toUpperCase(); if((m=/^toefl-ctw-(\w+)$/.exec(s))) return 'Complete the Words Set '+m[1]; if((m=/^toefl-bas-(\w+)$/.exec(s))) return 'Build a Sentence Set '+m[1]; return s.replace('toefl-','Deneme '); })(String(a.slug||'')))+'</span>'
+            return '<details class="se-row" data-kind="toefl" data-slug="'+esc(a.slug)+'"><summary><span class="se-name">'+esc((function(s){ var m; if((m=/^toefl-ibt-(\w+)$/.exec(s))) return 'iBT Deneme '+m[1].toUpperCase(); if((m=/^toefl-ctw-(\w+)$/.exec(s))) return 'Complete the Words Set '+m[1]; if((m=/^toefl-bas-(\w+)$/.exec(s))) return 'Build a Sentence Set '+m[1]; if((m=/^toefl-lis-(\w+)$/.exec(s))) return 'Listening Practice Test '+m[1].toUpperCase(); return s.replace('toefl-','Deneme '); })(String(a.slug||'')))+'</span>'
               + '<span class="se-score">'+a.total+'/'+a.max+' · %'+a.pct+'</span><span class="se-date">'+dt(a.date)+'</span></summary>'
-              + (/^toefl-ibt-/.test(a.slug||'') ? '<div class="se-sub">2026 formatı · Reading, Listening ve Build a Sentence puanlanır</div>' : /^toefl-(ctw|bas)-/.test(a.slug||'') ? '<div class="se-sub">Pratik seti · '+(/^toefl-ctw-/.test(a.slug)?'harf tamamlama, 10 paragraf':'cümle kurma, 40 madde')+'</div>' : '<div class="se-sub">Grammar '+a.grammar+'/18 · Spelling '+a.spelling+'/9 · Reading '+a.reading+'/25</div>')
+              + (/^toefl-ibt-/.test(a.slug||'') ? '<div class="se-sub">2026 formatı · Reading, Listening ve Build a Sentence puanlanır</div>' : /^toefl-(ctw|bas|lis)-/.test(a.slug||'') ? '<div class="se-sub">Pratik seti · '+(/^toefl-ctw-/.test(a.slug)?'harf tamamlama, 10 paragraf':/^toefl-lis-/.test(a.slug)?'kayıtlı sesli dinleme, 2 modül, 34 soru':'cümle kurma, 40 madde')+'</div>' : '<div class="se-sub">Grammar '+a.grammar+'/18 · Spelling '+a.spelling+'/9 · Reading '+a.reading+'/25</div>')
               + '<div class="se-detail"><p class="sd-tab-loading">Doğru/yanlış dökümü için aç…</p></div></details>';
           }));
           html += block('SAT Deneme', (d.sat||[]).map(function(a){
@@ -3209,7 +3209,7 @@
                     return '<div class="se-q">'+badge+' <b>'+esc(q.n)+'.</b> '+stem+ans+(q.exp?'<div class="se-exp">'+q.exp+'</div>':'')+'</div>';
                   }).join('');
                 } else {
-                  if (/^toefl-(ctw|bas)-/.test(det.dataset.slug||'')) {
+                  if (/^toefl-(ctw|bas|lis)-/.test(det.dataset.slug||'')) {
                     var pr = await sb.rpc('teacher_toefl_ibt_detail', { p_class_id: classId, p_user_id: studentId, p_slug: det.dataset.slug });
                     if (pr.error) throw pr.error;
                     var pd = pr.data; if(!pd){ box.innerHTML='<p class="sd-tab-loading">Detay bulunamadı.</p>'; return; }
@@ -3219,6 +3219,13 @@
                         return '<div class="se-q"><b>'+esc(r.n)+'.</b> <span lang="en">'+esc(r.title||'')+'</span> · <span class="'+(r.score>=16?'ok':'bad')+'">'+esc(r.score)+'/20</span>'
                           + ((r.missed&&r.missed.length)?'<div class="se-exp" lang="en">Kaçırdığı kelimeler: '+esc(r.missed.join(', '))+'</div>':'')+'</div>';
                       }).join('');
+                    } else if (pd.format === 'lis') {
+                      var lt = pd.types||{}, ln = {response:'Kısa sorular',conversation:'Konuşmalar',announcement:'Duyurular',talk:'Dersler'};
+                      var lw = pd.wrong||[];
+                      box.innerHTML = pmin + '<div class="se-sub">'+(pd.modules||[]).map(function(m){ return 'Modül '+esc(m.n)+' '+esc(m.score)+'/'+esc(m.max); }).concat(Object.keys(ln).filter(function(k){ return lt[k]; }).map(function(k){ return ln[k]+' '+esc(lt[k][0])+'/'+esc(lt[k][1]); })).join(' · ')+'</div>'
+                        + (lw.length ? lw.map(function(w){
+                          return '<div class="se-q"><b>M'+esc(w.m)+' · '+esc(w.n)+'.</b> <span lang="en">'+esc(w.q||'')+'</span><div class="se-ans"><span class="bad" lang="en">Cevabı: '+(w.given?esc(w.given):'boş')+'</span> · <span class="ok" lang="en">Doğru: '+esc(w.answer||'')+'</span></div></div>';
+                        }).join('') : '<p class="sd-tab-loading">Bütün sorular doğru.</p>');
                     } else {
                       var pw = pd.wrong||[];
                       box.innerHTML = pmin + (pw.length ? pw.map(function(w){

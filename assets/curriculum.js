@@ -146,6 +146,8 @@ var EXAMS=[
       {name:"7 set: orta, orta-üstü ve ileri",s:"todo",href:"toefl-complete-the-words"}]},
     {name:"Build a Sentence Setleri",desc:"Sürükle-bırak cümle kurma - set başına 40 madde, Türkçe açıklamalı",state:"live",lessons:[
       {name:"5 set: standart, orta-zor ve zor",s:"todo",href:"toefl-build-a-sentence"}]},
+    {name:"Listening Practice",desc:"Kayıtlı sesli dinleme testleri - test başına 2 modül, 34 soru, Türkçe açıklamalı",state:"live",lessons:[
+      {name:"2 test: kısa sorular, konuşmalar, duyurular, dersler",s:"todo",href:"toefl-listening-practice"}]},
     {name:"Spelling ve Kelime Yazımı",desc:"Akademik kelime yazımı, word form, Complete the Words - 40 puanlı madde",state:"live",lessons:[
       {name:"Dört yazım drilli, 40 madde",s:"todo",href:"toefl-spelling"}]},
     {name:"Gramer Drill",desc:"Altı konu, 30 çoktan seçmeli, Türkçe açıklamalı",state:"live",lessons:[

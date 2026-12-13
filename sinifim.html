@@ -3513,11 +3513,11 @@
               } else if (a.type === 'module') {
                 var modUrl = cfg.url || '#';
                 if (cfg.label) meta.push(humanizeMA(cfg.exam || '') + (cfg.exam ? ' · ' : '') + cfg.label);
-                if (cfg.kind === 'sat_unit' || cfg.kind === 'ogren_spa' || cfg.kind === 'drill' || cfg.kind === 'vocab_flash' || cfg.kind === 'sat_deneme') {
+                if (cfg.kind === 'sat_unit' || cfg.kind === 'ogren_spa' || cfg.kind === 'drill' || cfg.kind === 'vocab_flash' || cfg.kind === 'sat_deneme' || cfg.kind === 'toefl_deneme') {
                   // Otomatik takipli: ilerleme çubuğu, self-mark yok
                   var unitWord = (cfg.kind === 'drill') ? 'soru' : (cfg.kind === 'vocab_flash') ? 'kelime' : 'ders';
-                  var openLbl = (cfg.kind === 'sat_unit') ? 'Üniteyi Aç →' : (cfg.kind === 'drill') ? 'Drili Aç →' : (cfg.kind === 'vocab_flash') ? 'Kelime Bankasını Aç →' : (cfg.kind === 'sat_deneme') ? 'Denemeyi Aç →' : 'Modülü Aç →';
-                  var progText = (cfg.kind === 'sat_deneme')
+                  var openLbl = (cfg.kind === 'sat_unit') ? 'Üniteyi Aç →' : (cfg.kind === 'drill') ? 'Drili Aç →' : (cfg.kind === 'vocab_flash') ? 'Kelime Bankasını Aç →' : (cfg.kind === 'sat_deneme') ? 'Denemeyi Aç →' : (cfg.kind === 'toefl_deneme') ? 'Aç →' : 'Modülü Aç →';
+                  var progText = (cfg.kind === 'sat_deneme' || cfg.kind === 'toefl_deneme')
                     ? (isCompleted ? 'Tamamlandı' : 'Henüz çözülmedi')
                     : (a.progress_current + ' / ' + a.progress_target + ' ' + unitWord);
                   bodyHtml = ''
@@ -3534,7 +3534,7 @@
                   // visit: aç + kendi işaretle
                   if (!isCompleted) {
                     actionsHtml = ''
-                      + '<a href="' + escMA(modUrl) + '" class="my-assign-btn">Modülü Aç →</a>'
+                      + '<a href="' + escMA(modUrl) + '" class="my-assign-btn">' + (cfg.kind === 'visit' && /^toefl-/.test(cfg.deneme_slug || '') ? 'Seti Aç →' : 'Modülü Aç →') + '</a>'
                       + '<button class="my-assign-btn secondary" data-action="complete" data-id="' + escMA(a.assignment_id) + '" type="button">Tamamladım</button>';
                   } else {
                     actionsHtml = ''

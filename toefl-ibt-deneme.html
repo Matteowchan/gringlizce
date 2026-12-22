@@ -163,7 +163,7 @@
       <p id="startLead">Ocak 2026 formatında özgün tam deneme: iki modüllü Reading ve Listening, üç görevli Writing ve iki görevli Speaking. Bitince puanını, her soru için Türkçe açıklamayı, dinleme metinlerini ve yazma görevleri için örnek cevapları görürsün. Email ve Academic Discussion yazıların giriş yaptıysan Gri tarafından ETS'nin 0-5 ölçeğinde otomatik puanlanır.</p>
     </header>
     <div class="tf-info">
-      <div class="tf-info-c"><div class="n" id="infoQ">94</div><div class="l">Puanlanan madde</div></div>
+      <div class="tf-info-c"><div class="n" id="infoQ">107</div><div class="l">Puanlanan madde</div></div>
       <div class="tf-info-c"><div class="n">~90</div><div class="l">Dakika</div></div>
       <div class="tf-info-c"><div class="n">4</div><div class="l">Bölüm</div></div>
     </div>
@@ -236,8 +236,8 @@
     const STEPS = [
       {k:'r1', sec:'Reading',   title:'Reading · Module 1',            min:18},
       {k:'r2', sec:'Reading',   title:'Reading · Module 2',            min:12},
-      {k:'l1', sec:'Listening', title:'Listening · Module 1',          min:16},
-      {k:'l2', sec:'Listening', title:'Listening · Module 2',          min:13},
+      {k:'l1', sec:'Listening', title:'Listening · Module 1',          min:15},
+      {k:'l2', sec:'Listening', title:'Listening · Module 2',          min:14},
       {k:'wb', sec:'Writing',   title:'Writing · Build a Sentence',    min:6},
       {k:'we', sec:'Writing',   title:'Writing · Write an Email',      min:7},
       {k:'wd', sec:'Writing',   title:'Writing · Academic Discussion', min:10},
@@ -386,16 +386,30 @@
       });
       return h+'</div>';
     }
+    /* Dinleme maddelerinin ekrandaki sırası ve numarası. x:1 = sonradan eklenen (tarayıcı sesiyle okunan) madde.
+       Kayıtlı sesli denemelerde ek maddeler modülün sonuna alınır ki kayıttaki sıra bozulmasın. Cevap anahtarı q.n ile kalır. */
+    function lisPlan(mi){
+      const M=T.listening[mi], last=REC_IDS.indexOf(TID)>=0, a=[], z=[];
+      M.responses.forEach((it,i)=>((last&&it.x)?z:a).push({r:1,i:i,it:it}));
+      M.sets.forEach((st,i)=>((last&&st.x)?z:a).push({r:0,i:i,st:st}));
+      let n=0; return a.concat(z).map(b=>{ if(b.r) b.d=++n; else { b.d=b.st.questions.map(()=>++n); } return b; });
+    }
     function renderListening(mi){
       const M=T.listening[mi], k='l'+(mi+1);
       let h='<div class="sb-card">'+head('Listening Section','Module '+(mi+1),'Her kaydı dinle ve soruları cevapla. Gerçek sınavda her kayıt yalnızca bir kez çalınır; burada tekrar dinleyebilirsin.');
-      if(REC) h+='<p class="instr">Bu denemenin dinleme bölümü kayıtlı sesle çalınır. Her kayıt soru numarasıyla ya da “Listen to…” anonsuyla başlar.</p>';
+      if(REC) h+='<p class="instr">Bu denemenin dinleme bölümü kayıtlı sesle çalınır. Her kayıt soru numarasıyla ya da “Listen to…” anonsuyla başlar. Modülün sonundaki ek maddeler tarayıcının İngilizce sesiyle okunur.</p>';
       else if(!TTS) h+='<p class="instr" style="color:#a5402c">Tarayıcın sesli okumayı desteklemiyor. Her madde için “Metni göster” ile devam edebilirsin.</p>';
-      h+='<h3 lang="en">Choose the best response.</h3>';
-      M.responses.forEach((it,i)=>{ h+='<div class="q"><p class="stem"><span class="qn">'+it.n+'.</span></p>'+audHtml(k+'|r|'+i,'Dinle')+'<div class="opts">'+(it.o||[]).map((t,j)=>{ const cur=A.mcq[k+'-'+it.n]; return '<label class="opt'+(cur===j?' sel':'')+'"><input type="radio" name="'+k+'-'+it.n+'" value="'+j+'"'+(cur===j?' checked':'')+'><span class="l">'+LET[j]+')</span><span lang="en">'+esc(t)+'</span></label>'; }).join('')+'</div></div>'; });
-      M.sets.forEach((s,si)=>{
-        h+='<h3 lang="en">'+esc(s.label)+'</h3>'+audHtml(k+'|s|'+si,'Kaydı dinle');
-        s.questions.forEach(q=>h+=qHtml(k+'-'+q.n, q));
+      let grp='';
+      lisPlan(mi).forEach(b=>{
+        if(b.r){
+          const it=b.it, i=b.i, g=it.x&&REC_IDS.indexOf(TID)>=0?'x':'r';
+          if(grp!==g){ grp=g; h+='<h3 lang="en">Choose the best response.</h3>'+(g==='x'?'<p class="instr">Bu maddeler tarayıcının İngilizce sesiyle okunur.</p>':''); }
+          h+='<div class="q"><p class="stem"><span class="qn">'+b.d+'.</span></p>'+audHtml(k+'|r|'+i,'Dinle')+'<div class="opts">'+(it.o||[]).map((t,j)=>{ const cur=A.mcq[k+'-'+it.n]; return '<label class="opt'+(cur===j?' sel':'')+'"><input type="radio" name="'+k+'-'+it.n+'" value="'+j+'"'+(cur===j?' checked':'')+'><span class="l">'+LET[j]+')</span><span lang="en">'+esc(t)+'</span></label>'; }).join('')+'</div></div>';
+        } else {
+          grp='s'; const st=b.st;
+          h+='<h3 lang="en">'+esc(st.label)+'</h3>'+audHtml(k+'|s|'+b.i,'Kaydı dinle');
+          st.questions.forEach((q,j)=>h+=qHtml(k+'-'+q.n, Object.assign({},q,{n:b.d[j]})));
+        }
       });
       return h+'</div>';
     }
@@ -637,9 +651,11 @@
       });
       T.listening.forEach((M,mi)=>{
         const k='l'+(mi+1);
-        h+='<h2 class="tf-rev-sec" lang="en">Listening · Module '+(mi+1)+'</h2><p class="tf-rev-sub">Choose the best response</p>';
-        M.responses.forEach((q,i)=>{ h+=revQ(k+'-'+q.n,q,'<div class="tscript" style="margin:.5rem 0 .6rem">'+transcriptHtml(k+'|r|'+i)+'</div>'); });
-        M.sets.forEach((s,si)=>{ h+='<p class="tf-rev-sub" lang="en">'+esc(s.label)+'</p><div class="tscript" style="text-align:left">'+transcriptHtml(k+'|s|'+si)+'</div>'; s.questions.forEach(q=>h+=revQ(k+'-'+q.n,q)); });
+        h+='<h2 class="tf-rev-sec" lang="en">Listening · Module '+(mi+1)+'</h2>'; let rg=0;
+        lisPlan(mi).forEach(b=>{
+          if(b.r){ if(!rg){ rg=1; h+='<p class="tf-rev-sub">Choose the best response</p>'; } h+=revQ(k+'-'+b.it.n,Object.assign({},b.it,{n:b.d}),'<div class="tscript" style="margin:.5rem 0 .6rem">'+transcriptHtml(k+'|r|'+b.i)+'</div>'); }
+          else { rg=0; const s=b.st; h+='<p class="tf-rev-sub" lang="en">'+esc(s.label)+'</p><div class="tscript" style="text-align:left">'+transcriptHtml(k+'|s|'+b.i)+'</div>'; s.questions.forEach((q,j)=>h+=revQ(k+'-'+q.n,Object.assign({},q,{n:b.d[j]}))); }
+        });
       });
       h+='<h2 class="tf-rev-sec" lang="en">Writing · Build a Sentence</h2>';
       T.writing.build.forEach(b=>{
@@ -665,14 +681,14 @@
     async function load(){
       const btn=document.getElementById('startBtn');
       try{
-        const res=await fetch('assets/toefl-ibt/test-'+TID+'.json?v=7'); if(!res.ok) throw new Error('http '+res.status);
+        const res=await fetch('assets/toefl-ibt/test-'+TID+'.json?v=8'); if(!res.ok) throw new Error('http '+res.status);
         T=await res.json();
       }catch(e){ console.error(e); btn.textContent='Yüklenemedi'; return; }
       if(REC_IDS.indexOf(TID)>=0){
         try{
           const r2=await fetch('assets/toefl-ibt/lis-'+TID+'.json?v=1');
           if(r2.ok){
-            const L=await r2.json(), ok=L.modules.length===T.listening.length && L.modules.every(function(m,i){ const M=T.listening[i]; return m.responses.length===M.responses.length && m.sets.length===M.sets.length && m.responses.every(function(x,j){ return x.prompt===M.responses[j].prompt; }); });
+            const L=await r2.json(), ok=L.modules.length===T.listening.length && L.modules.every(function(m,i){ const M=T.listening[i]; return m.responses.length<=M.responses.length && m.sets.length<=M.sets.length && M.responses.slice(m.responses.length).concat(M.sets.slice(m.sets.length)).every(function(x){ return !!x.x; }) && m.responses.every(function(x,j){ return x.prompt===M.responses[j].prompt; }); });
             if(ok){ REC=L.modules; const sn=document.getElementById('startNote'); if(sn) sn.innerHTML=sn.innerHTML.replace('Dinleme bölümü tarayıcının İngilizce seslendirmesini kullanır','Dinleme bölümü kayıtlı sesle çalınır'); }
           }
         }catch(e){ console.warn('kayıtlı ses yüklenemedi, tarayıcı sesi kullanılacak', e); }

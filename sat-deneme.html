@@ -1474,7 +1474,8 @@ function showPremiumGate(){
 
 async function requirePremium(){
   try{
-    const { data } = await sb.from('profiles').select('premium_until').eq('id', UID).maybeSingle();
+    const { data } = await sb.from('profiles').select('premium_until, role').eq('id', UID).maybeSingle();
+    if (data && data.role === 'admin') return true; // admin premium kilidinden muaf
     return !!(data && data.premium_until && new Date(data.premium_until).getTime() > Date.now());
   }catch(e){
     // FAIL-OPEN: geçici hatada ödemiş kullanıcıyı gate'leme, kilit panelini hata durumunda hiç gösterme.

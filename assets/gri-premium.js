@@ -76,9 +76,11 @@
       var s = await c.auth.getSession();
       var user = s && s.data && s.data.session && s.data.session.user;
       if (!user) { setState(false, null); try { localStorage.removeItem('gri-streak'); } catch (e) {} window.GRI_STREAK = 0; return window.GRI_PREMIUM; }
-      var r = await c.from('profiles').select('premium_until').eq('id', user.id).maybeSingle();
+      var r = await c.from('profiles').select('premium_until, role').eq('id', user.id).maybeSingle();
       var until = (r && r.data) ? r.data.premium_until : null;
-      var active = !!(until && (new Date(until).getTime() > Date.now()));
+      // Admin hesabi premium kilidinden muaf (sunucuda is_premium() ile ayni kural)
+      var isAdmin = !!(r && r.data && r.data.role === 'admin');
+      var active = isAdmin || !!(until && (new Date(until).getTime() > Date.now()));
       setState(active, until);
       // Günlük seri (streak) — bilindiğinde cache'le; nav.js senkron okuyup anında gösterir.
       try {

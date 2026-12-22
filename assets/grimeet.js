@@ -328,7 +328,7 @@ async function connectLiveKit(){
     setStatus('live','Canlı');
     room.remoteParticipants.forEach(onParticipant);
     refreshPeople(); updateGridCount(); startHeartbeat();
-    if(STATE.isHost){ STATE.admitted=true; await publishLocal(); }
+    if(STATE.isHost){ STATE.admitted=true; if(room.remoteParticipants.size>0) hostRecoverStart(); await publishLocal(); }
     else if(STATE.admitted){ hideWaiting(); $$('#gmr-videos audio').forEach(function(a){a.muted=false;}); await publishLocal(); setTimeout(function(){ sendData({t:'req-state'}); },600); }
     else {
       // Bekleme odası: öğretmen KABUL edene kadar bekle. Otomatik-kabul YOK (eskiden 20sn sonra kendini alıyordu — bug).
@@ -881,7 +881,7 @@ function broadcastMat(kind,value,ext,nav){ STATE._matSeq=(STATE._matSeq||0)+1; s
 setInterval(function(){ try{
   if(!STATE.isHost || !STATE.connected || !STATE.lkRoom) return;
   var sharing = STATE.matShared && !STATE.matPaused && STATE.currentMaterial;
-  sendData({ t:'sync-beacon', ms: sharing?1:0, mv: sharing?STATE.currentMaterial.value:'' });
+  sendData({ t:'sync-beacon', ms: sharing?1:0, mv: sharing?STATE.currentMaterial.value:'', md: STATE.mode });
 }catch(e){} }, 12000);
 function onData(payload,p){
   var msg; try{ msg=JSON.parse(decd.decode(payload)); }catch(e){ return; }
@@ -957,15 +957,25 @@ function handleMsg(msg,p){
   else if(msg.t==='doc-page-del'){ if(!STATE.isHost&&fromHost) DOC.applyRemovePane(msg.id); }
   else if(msg.t==='wb-lock'){ if(!STATE.isHost&&fromHost){ STATE.wbLocked=!!msg.on; applyWbLock(); toast(msg.on?'Öğretmen tahtayı kilitledi — şu an çizemezsin':'Öğretmen tahta kilidini açtı'); } }
   else if(msg.t==='doc-lock'){ if(!STATE.isHost&&fromHost){ STATE.docLocked=!!msg.on; DOC.setLocked(!!msg.on); toast(msg.on?'Öğretmen yazı tahtasını kilitledi — düzenleyemezsin':'Öğretmen yazı tahtası kilidini açtı'); } }
-  else if(msg.t==='req-state'){ if(STATE.isHost){ sendState(id); try{ WB.broadcastAllPages(id); }catch(e){} if(STATE.matShared&&!STATE.matPaused&&STATE.currentMaterial&&isExamRunner(STATE.currentMaterial.value)) setTimeout(requestRunnerState,150); } }
+  else if(msg.t==='req-state'){ if(STATE.isHost&&!STATE._hostRecover){ sendState(id); try{ WB.broadcastAllPages(id); }catch(e){} if(STATE.matShared&&!STATE.matPaused&&STATE.currentMaterial&&isExamRunner(STATE.currentMaterial.value)) setTimeout(requestRunnerState,150); } }
   else if(msg.t==='sync-beacon'){ if(!STATE.isHost&&fromHost&&STATE.admitted){
       /* Sürüklenme güvenlik ağı: öğretmen bir materyal paylaşıyor ama ben o materyalde değilsem tam durumu iste.
          Yalnız materyal KİMLİĞİ uyuşmazlığına bakılır (nav/scroll/seq değil) → mat-control'daki öğrenciyi bozmaz. */
       var _mine=(STATE.currentMaterial&&STATE.currentMaterial.value)||'';
-      var _drift = msg.ms ? (STATE.mode!=='materials' || _mine!==(msg.mv||'')) : false;
+      /* v138: öğretmen Tahta/Doküman/Kamera görünümündeyken (md!=='materials') paylaşım açık kalsa bile öğrenciyi
+         Materyal'e geri ÇEKME — yalnız öğretmen de Materyal'deyken görünüm/kimlik sapmasına bak. md yoksa (eski host) eski davranış. */
+      var _hostOnMat = (typeof msg.md==='string') ? (msg.md==='materials') : true;
+      var _drift = (msg.ms && _hostOnMat) ? (STATE.mode!=='materials' || _mine!==(msg.mv||'')) : false;
       if(_drift){ var _n=Date.now(); if(_n-_lastResync>5000){ _lastResync=_n; sendData({t:'req-state'}); } }
   } }
   else if(msg.t==='state'){ if(!STATE.isHost&&fromHost) applyState(msg); }
+  else if(msg.t==='host-req-state'){ if(!STATE.isHost&&fromHost&&STATE.admitted&&id){
+      /* v138: öğretmen sayfayı yeniledi — elimdeki ders durumunu (doküman, tahta, materyal) yalnız ona geri gönder. */
+      var _dd=null; try{ _dd=DOCDRAW.items(); }catch(e){}
+      sendData({t:'peer-state',mode:STATE.mode,material:STATE.currentMaterial,docState:DOC.getState(),docdraw:(_dd&&_dd.length?_dd:null)},{to:[id]});
+      try{ WB.broadcastAllPages(id); }catch(e){}
+  } }
+  else if(msg.t==='peer-state'){ if(STATE.isHost&&!fromHost&&STATE._hostRecover===1){ STATE._hostRecover=2; hostRecoverApply(msg); setTimeout(hostRecoverEnd,1200); } }
   else if(msg.t==='breakout'){ if(!STATE.isHost&&fromHost) applyBreakout(msg.map,msg.mins); }
   else if(msg.t==='breakout-end'){ if(!STATE.isHost&&fromHost) clearBreakout(); }
   else if(msg.t==='share-req'){ if(STATE.isHost&&id) showShareReq(id,msg.name||from); }
@@ -980,10 +990,29 @@ function handleMsg(msg,p){
   else if(msg.t==='layout'){ if(!STATE.isHost&&fromHost) applyPaneLayout(msg); }
   else if(msg.t==='caption'){ var cwho=msg.name||from||'Katılımcı'; if(msg.fin){ pushTranscript(cwho,msg.text||''); _rememberRemoteCap(msg.text||''); } if(STATE.captionsOn) showCaption(cwho,msg.text||'',!!msg.fin); }
 }
-function sendState(to){ var _anno=[]; try{ _anno=ANNO.items()||[]; }catch(e){}
+/* v138: Öğretmen yenileme kurtarması. Öğretmen sayfayı yenileyince durumu sıfırlanır; eskiden bu boş durum
+   5sn içinde öğrencilerin doküman/tahtasını siliyordu. Artık odada biri varsa öğretmen önce bir öğrenciden
+   mevcut durumu ister; yanıt gelene (ya da 4.5sn dolana) kadar kendi boş durumunu YAYMAZ. */
+function hostRecoverStart(){ STATE._hostRecover=1; setTimeout(function(){ try{ sendData({t:'host-req-state'}); }catch(e){} },600); setTimeout(function(){ try{ if(STATE._hostRecover===1) sendData({t:'host-req-state'}); }catch(e){} },2200); setTimeout(hostRecoverEnd,4500); }
+function hostRecoverEnd(){ if(!STATE._hostRecover)return; STATE._hostRecover=0; try{ sendState(); WB.broadcastAllPages(); }catch(e){} }
+function hostRecoverApply(msg){
+  try{ if(msg.docState){ DOC.init(); DOC.applyFullState(msg.docState); } }catch(e){} /* init: doküman kapalıyken de hazır olsun ki sonraki düzenlemeler kaçmasın */
+  try{ if(msg.docdraw&&msg.docdraw.length) DOCDRAW.applyRemote({items:msg.docdraw}); }catch(e){}
+  try{
+    var m=msg.material, ok=false;
+    if(msg.mode==='materials'&&m&&m.value&&!STATE.currentMaterial&&(m.kind==='unit'||m.kind==='file'||m.kind==='yt')){
+      if(m.kind==='yt') ok=true;
+      else { var u=new URL(m.value, location.origin); ok=/^https?:$/.test(u.protocol)&&(m.kind!=='unit'||u.origin===location.origin); }
+    }
+    if(ok){ loadMaterial({kind:m.kind,value:m.value,ext:m.ext,name:m.name},false); STATE.matShared=true; var sh=$('#mat-share'); if(sh){ sh.textContent='Paylaşımı Durdur'; sh.classList.add('stop'); } }
+    if(msg.mode==='board'||msg.mode==='doc'||(msg.mode==='materials'&&ok)) setMode(msg.mode,{remote:true});
+  }catch(e){}
+  try{ toast('Önceki ders durumu geri yüklendi.'); }catch(e){}
+}
+function sendState(to){ if(STATE.isHost&&STATE._hostRecover) return; /* v138: kurtarma bitmeden boş durum yayma */ var _anno=[]; try{ _anno=ANNO.items()||[]; }catch(e){}
   var _lay=null; try{ var cs=getComputedStyle(document.documentElement); var sp=parseInt(cs.getPropertyValue('--strip'),10); var stripR=(sp>0)?(sp/(window.innerWidth||1)):null; var sw=parseInt(cs.getPropertyValue('--gm-spot-w'),10); var vw=spotVideosW(); var spotR=(sw>0&&vw>0)?(sw/vw):null; if(stripR||spotR) _lay={strip:stripR,spot:spotR}; }catch(e){}
   sendData({t:'state',mode:(STATE.mode==='spotlight'||STATE.mode==='screen')?'grid':STATE.mode,material:(STATE.matShared?STATE.currentMaterial:null),wb:WB.items(),wbix:WB.pageIndex(),wbnp:WB.pageCount(),chatLock:STATE.chatLocked,docState:DOC.getState(),wbLock:!!STATE.wbLocked,docLock:!!STATE.docLocked,pdfhl:PDFHL.items(),anno:((STATE.matShared&&_anno.length)?_anno:null),docdraw:(DOCDRAW.items().length?DOCDRAW.items():null),layout:_lay}, to?{to:[to]}:null); }
-function applyState(msg){ if(msg.layout){ if(msg.layout.strip>0) applyPaneLayout({pane:'strip',r:msg.layout.strip}); if(msg.layout.spot>0) applyPaneLayout({pane:'spot',r:msg.layout.spot}); } if(msg.wb) WB.applyRemote({items:msg.wb,page:(typeof msg.wbix==='number'?msg.wbix:0),np:msg.wbnp}); if(msg.docState) DOC.applyFullState(msg.docState); if(msg.docdraw&&msg.docdraw.length){ try{ DOCDRAW.applyRemote({items:msg.docdraw}); }catch(e){} } if(!STATE.isHost){ if(msg.wbLock){ STATE.wbLocked=true; applyWbLock(); } if(msg.docLock){ STATE.docLocked=true; DOC.setLocked(true); } } if(msg.chatLock){ STATE.chatLocked=true; applyChatLock(); } if(msg.material){ if(msg.pdfhl&&msg.pdfhl.length) STATE._pendPdfHl=msg.pdfhl; var _sameMat=STATE.matShared&&STATE.currentMaterial&&STATE.currentMaterial.kind===msg.material.kind&&STATE.currentMaterial.value===msg.material.value; if(!_sameMat) loadMaterial(msg.material,true); /* Faz0: materyal aynıysa iframe'i YENİDEN YÜKLEME — scroll/zoom/sınav cevapları korunur (reload fırtınası fix) */ setMode('materials',{remote:true}); if(msg.pdfhl){ try{ PDFHL.applyRemote(msg.pdfhl); }catch(e){} }
+function applyState(msg){ if(msg.layout){ if(msg.layout.strip>0) applyPaneLayout({pane:'strip',r:msg.layout.strip}); if(msg.layout.spot>0) applyPaneLayout({pane:'spot',r:msg.layout.spot}); } if(msg.wb) WB.applyRemote({items:msg.wb,page:(typeof msg.wbix==='number'?msg.wbix:0),np:msg.wbnp}); if(msg.docState) DOC.applyFullState(msg.docState); if(msg.docdraw&&msg.docdraw.length){ try{ DOCDRAW.applyRemote({items:msg.docdraw}); }catch(e){} } if(!STATE.isHost){ if(msg.wbLock){ STATE.wbLocked=true; applyWbLock(); } if(msg.docLock){ STATE.docLocked=true; DOC.setLocked(true); } } if(msg.chatLock){ STATE.chatLocked=true; applyChatLock(); } if(msg.material){ if(msg.pdfhl&&msg.pdfhl.length) STATE._pendPdfHl=msg.pdfhl; var _sameMat=(STATE.isHost?STATE.matShared:true)&&STATE.currentMaterial&&STATE.currentMaterial.kind===msg.material.kind&&STATE.currentMaterial.value===msg.material.value; if(!_sameMat) loadMaterial(msg.material,true); /* Faz0: materyal aynıysa iframe'i YENİDEN YÜKLEME — scroll/zoom/sınav cevapları korunur (reload fırtınası fix) */ setMode((msg.mode==='board'||msg.mode==='doc'||msg.mode==='grid')?msg.mode:'materials',{remote:true}); /* v138: öğretmen hangi görünümdeyse o */ if(msg.pdfhl){ try{ PDFHL.applyRemote(msg.pdfhl); }catch(e){} }
     // Materyal üstündeki çizimleri (Üstüne Çiz) geç-katılımda da uygula — loadMaterial ANNO'yu sıfırladığı
     // için MUTLAKA materyal yüklendikten SONRA gelir (#108). Boş/eski durumda dokunma.
     if(msg.anno&&msg.anno.length){ try{ ANNO.applyRemote({items:msg.anno}); }catch(e){} } } else if(msg.mode&&msg.mode!=='grid'){ setMode(msg.mode,{remote:true}); } }
@@ -1137,7 +1166,7 @@ var DOC=(function(){
     function end(e){ if(!dragging)return; dragging=false; try{g.releasePointerCapture(e.pointerId);}catch(_){} if(STATE.isHost&&_r>0) sendData({t:'layout',pane:'doc'+pane,r:_r}); }
     g.addEventListener('pointerup',end); g.addEventListener('pointercancel',end);
   }
-  function sendSnapshot(){ if(!ready||!STATE.connected)return; panes().forEach(function(p){ var q=Q[p]; if(!q)return; try{ var ops=q.getContents().ops; var s=JSON.stringify(ops); if(s!==lastSnap[p] && encd.encode(s).length<13000){ lastSnap[p]=s; sendData({t:'doc',pane:p,full:ops}); } }catch(e){} }); }
+  function sendSnapshot(){ if(!ready||!STATE.connected||STATE._hostRecover)return; panes().forEach(function(p){ var q=Q[p]; if(!q)return; try{ var ops=q.getContents().ops; var s=JSON.stringify(ops); if(s!==lastSnap[p] && encd.encode(s).length<13000){ lastSnap[p]=s; sendData({t:'doc',pane:p,full:ops}); } }catch(e){} }); }
   function combinedText(){ var out=[]; try{ if(Q.L&&isOpen('L')){ var l=Q.L.getText().trim(); if(l)out.push('=== SOL SAYFA ===\n'+l); } if(Q.C)out.push(Q.C.getText().trim()); if(Q.R&&isOpen('R')){ var r=Q.R.getText().trim(); if(r)out.push('=== SAĞ SAYFA ===\n'+r); } }catch(e){} return out.join('\n\n'); }
   /* İndirme için: tüm sayfaların (ek sayfalar dahil) zengin HTML'i — biçim + görsel korunur. */
   function combinedHtml(){ var parts=[]; try{ panes().forEach(function(p){ var q=Q[p]; if(!q||!q.root)return; var plain=(q.getText()||'').trim(); var html=q.root.innerHTML||''; if(!plain && !/<img/i.test(html))return; var label=(p==='C')?'':(p==='L'?'Sol Sayfa':p==='R'?'Sağ Sayfa':'Ek Sayfa'); parts.push((label?'<h3 style="font-family:Georgia,serif">'+label+'</h3>':'')+'<div>'+html+'</div>'); }); }catch(e){} return parts.join('<hr style="margin:18px 0;border:none;border-top:1px solid #ccc">'); }

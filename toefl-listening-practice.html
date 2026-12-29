@@ -142,7 +142,7 @@
     <header class="tf-hero">
       <span class="tf-eyebrow" lang="en">TOEFL iBT Listening · Practice Tests</span>
       <h1>Listening Practice</h1>
-      <p>Yeni TOEFL iBT Listening bölümünü kayıtlı sesle, sınav düzeninde çalış. Her testte iki modül ve 34 soru var: tek cümlelik kısa sorular, kampüs konuşmaları, duyurular ve akademik dersler. Kayıt, cevaplaman için gereken sessizlikleri kendi içinde taşır; başlat ve sınavdaki gibi durdurmadan çöz.</p>
+      <p>Yeni TOEFL iBT Listening bölümünü kayıtlı sesle, sınav düzeninde çalış. Her testte iki modül ve 34 ila 47 soru var: tek cümlelik kısa sorular, kampüs konuşmaları, duyurular ve akademik dersler. Kayıt, cevaplaman için gereken sessizlikleri kendi içinde taşır; başlat ve sınavdaki gibi durdurmadan çöz.</p>
     </header>
 
     <section class="cw-how" aria-label="Nasıl çözülür">
@@ -179,7 +179,7 @@
   <main class="tf-wrap hide" id="resultScreen">
     <div class="tf-result">
       <span class="tf-eyebrow">Test sonucu</span>
-      <div class="tf-score"><span id="scoreRaw">0</span><small>/34</small></div>
+      <div class="tf-score"><span id="scoreRaw">0</span><small id="scoreMax">/34</small></div>
       <p style="font-size:1.1rem;margin:.4rem 0 0;color:var(--tf-text)"><b id="scorePct">0%</b> doğru · <span id="scoreTime"></span></p>
       <table class="cw-table" id="typeTable"></table>
       <table class="cw-table" id="resTable"></table>
@@ -201,7 +201,14 @@
     const SETS = [
       {id:'a', free:true,  mins:12, desc:'Modül 1: 8 kısa soru, iki konuşma, yurt duyurusu ve biyoloji dersi. Modül 2: 8 kısa soru, bir konuşma, mağaza duyurusu ve psikoloji dersi.'},
       {id:'b', free:false, mins:11, desc:'Modül 1: 8 kısa soru, iki konuşma, kampüs duyurusu ve deniz biyolojisi dersi. Modül 2: 8 kısa soru, bir konuşma, radyo duyurusu ve işletme dersi.'},
-      {id:'c', free:false, mins:12, desc:'Modül 1: 8 kısa soru, iki konuşma, tiyatro duyurusu ve mühendislik dersi. Modül 2: 8 kısa soru, bir konuşma, tren istasyonu duyurusu ve ekoloji dersi.'}
+      {id:'c', free:false, mins:12, desc:'Modül 1: 8 kısa soru, iki konuşma, tiyatro duyurusu ve mühendislik dersi. Modül 2: 8 kısa soru, bir konuşma, tren istasyonu duyurusu ve ekoloji dersi.'},
+      {id:'d', free:false, mins:21, q:47, desc:'Modül 1: 10 kısa soru, üç konuşma, kampüs servisi duyurusu, kısa bir duyuru ve astronomi dersi. Modül 2: 9 kısa soru, iki konuşma, milli park duyurusu, bilim felsefesi dersi ve ekonomi dersi.'},
+      {id:'e', free:false, mins:20, q:47, desc:'Modül 1: 10 kısa soru, üç konuşma, yüzme havuzu duyurusu, kısa bir duyuru ve jeoloji dersi. Modül 2: 9 kısa soru, iki konuşma, feribot iskelesi duyurusu, dilbilim dersi ve psikoloji dersi.'},
+      {id:'f', free:false, mins:20, q:47, desc:'Modül 1: 10 kısa soru, üç konuşma, kampüs kafeteryası duyurusu, kısa bir duyuru ve mimarlık dersi. Modül 2: 9 kısa soru, iki konuşma, yurt duyurusu, antropoloji dersi ve kimya dersi.'},
+      {id:'g', free:false, mins:20, q:47, desc:'Modül 1: 10 kısa soru, üç konuşma, kampüs kitabevi duyurusu, kısa bir duyuru ve dilbilim dersi. Modül 2: 9 kısa soru, iki konuşma, kütüphane duyurusu, ekonomi dersi ve jeoloji dersi.'},
+      {id:'h', free:false, mins:20, q:47, desc:'Modül 1: 10 kısa soru, üç konuşma, halk kütüphanesi duyurusu, kısa bir duyuru ve sanat tarihi dersi. Modül 2: 9 kısa soru, iki konuşma, müze duyurusu, astronomi dersi ve psikoloji dersi.'},
+      {id:'i', free:false, mins:21, q:47, desc:'Modül 1: 10 kısa soru, üç konuşma, feribot iskelesi duyurusu, kısa bir duyuru ve antropoloji dersi. Modül 2: 9 kısa soru, iki konuşma, konferans kayıt masası duyurusu, siyaset bilimi dersi ve bilim tarihi dersi.'},
+      {id:'j', free:false, mins:20, q:47, desc:'Modül 1: 10 kısa soru, üç konuşma, tren istasyonu duyurusu, kısa bir duyuru ve ekonomi dersi. Modül 2: 9 kısa soru, iki konuşma, otopark ofisi duyurusu, müzik psikolojisi dersi ve sanat tarihi dersi.'}
     ];
     const LET='ABCD';
     const params = new URLSearchParams(location.search);
@@ -226,7 +233,7 @@
         return '<a class="cw-card" href="'+(open?('toefl-listening-practice?test='+s.id):'premium')+'">'
           +'<span class="bdg">'+pbadge(s.free?'free':(prem?'open':'lock'))+'</span>'
           +'<span class="lv">Kayıtlı ses</span><h3>Listening Practice · Test '+s.id.toUpperCase()+'</h3>'
-          +'<div class="meta">34 soru · 2 modül · ~'+s.mins+' dk kayıt</div><p>'+esc(s.desc)+'</p>'
+          +'<div class="meta">'+(s.q||34)+' soru · 2 modül · ~'+s.mins+' dk kayıt</div><p>'+esc(s.desc)+'</p>'
           +((open&&best!=null)?'<div class="best">En iyi skorun: '+best+'%</div>':'')
           +'<span class="go">'+(open?'Teste başla':'Premium ile aç')+'</span></a>';
       }).join('');
@@ -363,6 +370,7 @@
       document.getElementById('setScreen').classList.add('hide');
       document.getElementById('resultScreen').classList.remove('hide');
       document.getElementById('scoreRaw').textContent=tot;
+      const smx=document.getElementById('scoreMax'); if(smx) smx.textContent='/'+max;
       document.getElementById('scorePct').textContent=pct+'%';
       document.getElementById('scoreTime').textContent='süre '+fmt(secs);
       const all=[]; for(let p=0;p<mods();p++) qsOf(p).forEach(q=>all.push({p:p,q:q}));

@@ -285,7 +285,8 @@
       })();
     }
     /* ---------- kayıtlı ses (A, B, C): modül başına tek mp3, madde başına [başlangıç, bitiş] ---------- */
-    const REC_IDS=['a','b','c'];
+    const REC_IDS=['a','b','c','d','e','f','g','h','i','j'];
+    function recAll(){ return !!REC && REC.every(function(m,i){ var M=T.listening[i]; return M && m.responses.length===M.responses.length && m.sets.length===M.sets.length; }); }
     let REC=null, recAud=null, recEnd=0, recBlob={};
     function recSeg(ref){
       if(!REC) return null; const p=ref.split('|'); if(p[0]!=='l1'&&p[0]!=='l2') return null;
@@ -389,7 +390,7 @@
     /* Dinleme maddelerinin ekrandaki sırası ve numarası. x:1 = sonradan eklenen (tarayıcı sesiyle okunan) madde.
        Kayıtlı sesli denemelerde ek maddeler modülün sonuna alınır ki kayıttaki sıra bozulmasın. Cevap anahtarı q.n ile kalır. */
     function lisPlan(mi){
-      const M=T.listening[mi], last=REC_IDS.indexOf(TID)>=0, a=[], z=[];
+      const M=T.listening[mi], last=REC_IDS.indexOf(TID)>=0&&!recAll(), a=[], z=[];
       M.responses.forEach((it,i)=>((last&&it.x)?z:a).push({r:1,i:i,it:it}));
       M.sets.forEach((st,i)=>((last&&st.x)?z:a).push({r:0,i:i,st:st}));
       let n=0; return a.concat(z).map(b=>{ if(b.r) b.d=++n; else { b.d=b.st.questions.map(()=>++n); } return b; });
@@ -397,12 +398,12 @@
     function renderListening(mi){
       const M=T.listening[mi], k='l'+(mi+1);
       let h='<div class="sb-card">'+head('Listening Section','Module '+(mi+1),'Her kaydı dinle ve soruları cevapla. Gerçek sınavda her kayıt yalnızca bir kez çalınır; burada tekrar dinleyebilirsin.');
-      if(REC) h+='<p class="instr">Bu denemenin dinleme bölümü kayıtlı sesle çalınır. Her kayıt soru numarasıyla ya da “Listen to…” anonsuyla başlar. Modülün sonundaki ek maddeler tarayıcının İngilizce sesiyle okunur.</p>';
+      if(REC) h+='<p class="instr">Bu denemenin dinleme bölümü kayıtlı sesle çalınır. Her kayıt soru numarasıyla ya da “Listen to…” anonsuyla başlar.'+(recAll()?'':' Modülün sonundaki ek maddeler tarayıcının İngilizce sesiyle okunur.')+'</p>';
       else if(!TTS) h+='<p class="instr" style="color:#a5402c">Tarayıcın sesli okumayı desteklemiyor. Her madde için “Metni göster” ile devam edebilirsin.</p>';
       let grp='';
       lisPlan(mi).forEach(b=>{
         if(b.r){
-          const it=b.it, i=b.i, g=it.x&&REC_IDS.indexOf(TID)>=0?'x':'r';
+          const it=b.it, i=b.i, g=it.x&&REC_IDS.indexOf(TID)>=0&&!recAll()?'x':'r';
           if(grp!==g){ grp=g; h+='<h3 lang="en">Choose the best response.</h3>'+(g==='x'?'<p class="instr">Bu maddeler tarayıcının İngilizce sesiyle okunur.</p>':''); }
           h+='<div class="q"><p class="stem"><span class="qn">'+b.d+'.</span></p>'+audHtml(k+'|r|'+i,'Dinle')+'<div class="opts">'+(it.o||[]).map((t,j)=>{ const cur=A.mcq[k+'-'+it.n]; return '<label class="opt'+(cur===j?' sel':'')+'"><input type="radio" name="'+k+'-'+it.n+'" value="'+j+'"'+(cur===j?' checked':'')+'><span class="l">'+LET[j]+')</span><span lang="en">'+esc(t)+'</span></label>'; }).join('')+'</div></div>';
         } else {
